@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{TITLE}} 커밋 기록</title>
+<meta name="claude:search" content="git 저장소의 커밋을 하나의 탄성 있는 트리로 보여 주는 페이지. 각 커밋은 바뀐 줄 수의 로그만큼, 바뀐 영역 쪽으로 뻗어 나간다. 확대·이동하고 노드를 끌어 흔들 수 있으며, 누르면 커밋 내용과 바뀐 파일의 코드를 볼 수 있다. git 그래프, 커밋 기록 시각화.">
+<!--FONTS-->
+<style>
+/* gittree 렌더러. 점과 선 형태(블록+테두리 라벨 노드, 실선 계보·점선 순서)는 고정이고, 색·글꼴·배경은 테마(THEME)에서 받는다.
+   위치가 곧 정보: 길이 = ln(1+바뀐 줄 수)를 기록 안에서 최소~최대 정규화(44~150), 방향 = 바뀐 영역의 가중 합.
+   CSS 변수는 아래 스크립트가 테마로 채운다(여기 값은 테마가 없을 때의 대비용). */
+:root{color-scheme:dark;--lime:#c5f23a;--on:#000;--ink:#eef6dc;--dim:#8b927d;--faint:#4a4f40;--doc:#5e6649;--del:#ff6b5b;--panel:#000;--line:#1e1e1e;--line2:#151515;--axis:#1f2410;--sheet:rgba(5,5,6,.965);--code:#c9cfbd;--addbg:rgba(197,242,58,.085);--delbg:rgba(255,107,91,.08);--delink:#b59a96;--page:#040405;--glow:rgba(197,242,58,.7);--mono:ui-monospace,SFMono-Regular,Menlo,monospace;--sans:system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--page);color:var(--ink);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
+canvas{position:fixed;inset:0;z-index:2;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+canvas.grab{cursor:grabbing}
+button{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+#fit{position:fixed;z-index:3;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:46px;height:46px;padding:0;border:0;border-radius:50%;cursor:pointer;display:grid;place-items:center;
+  background:radial-gradient(120% 90% at 30% 18%,rgba(255,255,255,.22),rgba(255,255,255,.04) 55%,rgba(255,255,255,.09));
+  -webkit-backdrop-filter:blur(9px) saturate(1.9) brightness(1.15);backdrop-filter:blur(9px) saturate(1.9) brightness(1.15);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.55),inset 0 -1.5px 2px rgba(255,255,255,.12),inset 0 0 0 .6px rgba(255,255,255,.28),0 6px 20px rgba(0,0,0,.55);
+  transition:opacity .32s ease,transform .45s cubic-bezier(.2,1.4,.4,1);opacity:0;transform:scale(.6);pointer-events:none}
+#fit.on{opacity:1;transform:none;pointer-events:auto}
+#fit:active{transform:scale(.92)}
+#fit::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 8px var(--glow)}
+#cmp{position:fixed;z-index:2;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));width:124px;height:124px;pointer-events:none;overflow:visible}
+#cmp text{font:10px var(--mono);fill:var(--dim);text-anchor:middle;dominant-baseline:middle}
+#cmp .ax{stroke:var(--axis);stroke-width:1}
+#cmp .ray{stroke:var(--lime);stroke-width:2;stroke-linecap:square}
+#cmp .res{stroke:var(--lime);stroke-width:1.5;fill:none}
+#cmp text.on{fill:var(--ink)}
+#card{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:430px;margin-left:auto;max-height:46vh;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1.5px solid var(--lime);padding:12px 14px;transform:translateY(calc(100% + 40px));transition:transform .28s cubic-bezier(.2,.9,.3,1.25)}
+#card.on{transform:none}
+.hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:12px/1.4 var(--mono);color:var(--dim)}
+.tg{display:inline-flex;height:21px;font:700 12px/1 var(--mono);color:var(--ink)}
+.tg i{width:9px;background:var(--lime)}.tg.k-patch i{background:repeating-linear-gradient(135deg,var(--lime) 0 2px,var(--panel) 2px 4px);box-shadow:inset 0 0 0 1.5px var(--lime)}
+.tg.k-docs i,.tg.k-other i{background:none;box-shadow:inset 0 0 0 1.5px var(--doc)}
+.tg b{display:flex;align-items:center;padding:0 7px;border:1.5px solid var(--lime);border-left:0}
+.tg.k-docs b,.tg.k-other b{border-color:var(--doc);color:var(--dim);font-weight:400}
+.kd{color:var(--lime)}
+#card h3,#card p,#card ul,#card .hd span:not(.tg):not(.kd){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#card h3{font-size:17px;line-height:1.35;margin:8px 0 4px;letter-spacing:-.01em}
+#card p{font-size:14px;color:var(--dim);margin:0 0 6px}
+#card ul{margin:4px 0 0;padding:0;list-style:none;font-size:14px;overflow-wrap:anywhere}
+#card li{margin:3px 0;padding-left:16px;position:relative}
+#card li::before{content:"›";position:absolute;left:2px;top:-1px;color:var(--lime);font-family:var(--mono)}
+.ft{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font:12px/1.4 var(--mono);color:var(--dim)}
+.add{color:var(--lime)}.del{color:var(--del)}
+#card .fx{font:12px/1 var(--mono);color:var(--lime);background:none;border:0;padding:10px 0 4px;min-height:36px;cursor:pointer}
+#card .fl{display:none;margin-top:2px;border-top:1px solid var(--line)}#card .fl.on{display:block}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) auto 44px 14px;gap:8px;align-items:center;width:100%;min-height:36px;padding:4px 0;border:0;border-bottom:1px solid var(--line2);background:none;color:var(--ink);font:12px/1.35 var(--mono);text-align:left;cursor:pointer}
+.fr code{font:inherit;overflow-wrap:anywhere}.fr .n{white-space:nowrap}.fr em{font-style:normal;color:var(--lime);text-align:right}
+.fr i{display:flex;height:5px;overflow:hidden;background:var(--line2)}.fr i b{background:var(--lime)}.fr i s{background:var(--del)}
+.fr:disabled{cursor:default;color:var(--dim);grid-template-columns:minmax(0,1fr) auto auto}.fr:disabled i{display:none}.fr:disabled em{color:var(--faint);font-size:10.5px;white-space:nowrap}
+.fr:not(:disabled):hover code{color:var(--lime)}
+#code{position:fixed;inset:0;z-index:20;background:var(--sheet);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;flex-direction:column;opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .22s ease,transform .32s cubic-bezier(.2,.9,.3,1)}
+#code.on{opacity:1;transform:none;pointer-events:auto}
+.ch{position:relative;z-index:1;display:flex;align-items:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
+.glass{border:0;border-radius:999px;color:var(--ink);cursor:pointer;background:radial-gradient(120% 90% at 30% 18%,rgba(255,255,255,.2),rgba(255,255,255,.04) 55%,rgba(255,255,255,.08));-webkit-backdrop-filter:blur(9px) saturate(1.8);backdrop-filter:blur(9px) saturate(1.8);box-shadow:inset 0 1px 1px rgba(255,255,255,.5),inset 0 -1.5px 2px rgba(255,255,255,.1),inset 0 0 0 .6px rgba(255,255,255,.26),0 6px 18px rgba(0,0,0,.5)}
+.glass:active{transform:scale(.94)}
+#cb{width:42px;height:42px;flex:none;display:grid;place-items:center;padding:0}
+.ct{flex:1;min-width:0}.ct b{display:block;font:700 13px/1.3 var(--mono);overflow-wrap:anywhere}.ct span{font:11.5px/1.4 var(--mono);color:var(--dim)}
+#cc{height:36px;padding:0 14px;font:12px/1 var(--mono);flex:none}
+.cw{position:relative;z-index:1;flex:1;min-height:0;display:flex}
+.src{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;padding:8px 0 40vh}
+.src>div{min-width:max-content}
+.l{display:flex;font:11px/1.6 var(--mono);white-space:pre;color:var(--code)}
+.l i{flex:none;width:3.4em;padding-right:.8em;text-align:right;color:var(--faint);font-style:normal;-webkit-user-select:none;user-select:none}
+.l b{flex:none;width:1.4em;text-align:center;font-weight:400;-webkit-user-select:none;user-select:none;color:var(--faint)}
+.l code{font:inherit;padding-right:24px}
+.l.a{background:var(--addbg);color:var(--ink)}.l.a b,.l.a i{color:var(--lime)}
+.l.d{background:var(--delbg);color:var(--delink)}.l.d b,.l.d i{color:var(--del)}
+.l.hit{animation:hit 1s ease}@keyframes hit{0%{box-shadow:inset 3px 0 0 var(--lime)}100%{box-shadow:inset 3px 0 0 transparent}}
+#mm{position:relative;flex:none;width:14px;margin:8px 4px 8px 0;cursor:pointer}
+#mm u{position:absolute;left:3px;right:3px;min-height:2px;background:var(--lime);text-decoration:none}#mm u.d{background:var(--del)}
+#mm::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:1px;background:var(--line)}
+[data-glass=light] #fit,[data-glass=light] .glass{background:radial-gradient(120% 90% at 30% 18%,rgba(255,255,255,.85),rgba(255,255,255,.35) 55%,rgba(255,255,255,.55));box-shadow:inset 0 1px 1px rgba(255,255,255,.9),inset 0 -1.5px 2px rgba(0,0,0,.06),inset 0 0 0 .6px rgba(0,0,0,.12),0 6px 18px rgba(0,0,0,.14)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<canvas id="cv" role="img" aria-label="{{TITLE}} 커밋 트리"></canvas>
+<svg id="cmp" viewBox="-62 -62 124 124" aria-hidden="true"></svg>
+<button id="fit" aria-label="기준 화면으로"></button>
+<div id="card" role="dialog" aria-live="polite"></div>
+<div id="code" role="dialog" aria-modal="true" aria-labelledby="cpath" aria-hidden="true">
+  <div class="ch"><button id="cb" class="glass" aria-label="닫기"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3L5 8l5 5"/></svg></button>
+    <div class="ct"><b id="cpath"></b><span id="cmeta"></span></div><button id="cc" class="glass">복사</button></div>
+  <div class="cw"><div class="src" id="src"></div><div id="mm" aria-hidden="true"></div></div>
+</div>
+<script>
+{
+const DATA=/*DATA*/{},THEME=/*THEME*/{};
+const C=DATA.commits||[],TC=Object.assign({accent:'#c5f23a',onAccent:'#000',ink:'#eef6dc',doc:'#5e6649',node:'#000'},THEME.colors||{});
+/* 테마 → CSS 변수 */
+{const r=document.documentElement,v={lime:'accent',on:'onAccent',ink:'ink',dim:'dim',faint:'faint',doc:'doc',del:'del',panel:'panel',line:'line',line2:'line2',axis:'axis',sheet:'sheet',code:'code',addbg:'addBg',delbg:'delBg',delink:'delInk',page:'page',glow:'glow'};
+  for(const k in v)if(TC[v[k]])r.style.setProperty('--'+k,TC[v[k]]);
+  const F=THEME.fonts||{};if(F.mono)r.style.setProperty('--mono',F.mono);if(F.sans)r.style.setProperty('--sans',F.sans);
+  r.style.colorScheme=THEME.scheme||'dark';r.dataset.glass=THEME.glass||'dark'}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KB=b=>b==null?'—':(b/1024).toFixed(b<102400?1:0)+' KB';
+const KIND={major:'구조 개편',minor:'기능',patch:'수정',docs:'문서',other:'기타'};
+const WD=['일','월','화','수','목','금','토'];
+const when=s=>{const t=new Date(s),p=n=>String(n).padStart(2,'0');return `${p(t.getMonth()+1)}.${p(t.getDate())} ${WD[t.getDay()]} ${p(t.getHours())}:${p(t.getMinutes())}`};
+const WHY={gen:'생성물',bin:'바이너리',big:'너무 큼',none:'코드 없음'};
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* 변화의 방향: 생성기가 파일마다 영역 번호(r)를 붙이고, 영역마다 방향(도)을 준다. r=-1은 생성물이라 제외 */
+const AREA=DATA.meta.areas,ANG=DATA.meta.angles.map(a=>a*Math.PI/180);
+const U=ANG.map(a=>[Math.cos(a),Math.sin(a)]);
+const N=C.map((c,i)=>{const w=AREA.map(()=>0);c.files.forEach(f=>{if(f.r>=0)w[f.r]+=f.a+f.d});
+  const tot=w.reduce((s,x)=>s+x,0);let dx=0,dy=0;w.forEach((x,k)=>{dx+=x*U[k][0];dy+=x*U[k][1]});
+  let m=Math.hypot(dx,dy);if(m<1e-6){const k=w.indexOf(Math.max(...w));dx=U[k][0];dy=U[k][1];m=1}
+  const tagged=!!c.tag;
+  return{c,i,w,tot,ux:dx/m,uy:dy/m,len:0,tagged,bw:c.kind==='major'?14:tagged?10:9,h:tagged?20:9,tw:0,ax:0,ay:0,x:0,y:0,vx:0,vy:0}});
+/* 위치 = 커밋을 순서대로 이어 걸은 자리. 첫 커밋이 원점 */
+/* 길이 = 바뀐 줄 수의 로그를 이번 기록 안에서 최소~최대로 정규화해 LMIN~LMAX에 맞춘다.
+   아주 큰 변경도 LMAX를 넘지 않고, 기록이 쌓여도 한 걸음의 크기는 같은 범위에 머문다. 첫 커밋(원점)은 제외. */
+const LMIN=44,LMAX=150;{const us=N.slice(1).map(n=>Math.log1p(n.tot)),u0=Math.min(...us),u1=Math.max(...us);
+  N.forEach((n,i)=>{if(i)n.len=LMIN+(LMAX-LMIN)*(u1>u0?(Math.log1p(n.tot)-u0)/(u1-u0):.5)})}
+N.forEach((n,i)=>{if(i){const p=N[i-1];n.ax=p.ax+n.ux*n.len;n.ay=p.ay+n.uy*n.len}});
+N.forEach(n=>{n.x=RM?n.ax:0;n.y=RM?n.ay:0});
+
+/* 버전 계보(semver): v2.3.1 → v2.3 → v2.0 → v1.0. 태그가 없으면 커밋 순서 선만 남는다 */
+const tagged=N.filter(n=>n.tagged);const byTag=Object.fromEntries(tagged.map(n=>[n.c.tag,n.i]));
+const ver=t=>t.replace(/^v/,'').split('.').map(Number);
+function semParent(i){const p=ver(C[i].tag);let want=null;
+  if(p.length>=3&&p[2])want=`v${p[0]}.${p[1]}`;else if(p[1])want=`v${p[0]}.0`;
+  else{const m=tagged.filter(n=>{const q=ver(n.c.tag);return !q[1]&&!q[2]&&q[0]<p[0]});if(m.length)want=m[m.length-1].c.tag}
+  if(want&&byTag[want]!=null&&byTag[want]<i)return byTag[want];for(let j=i-1;j>=0;j--)if(C[j].tag)return j;return -1}
+const E=[];
+N.forEach((n,i)=>{if(i)E.push({a:i-1,b:i,git:1});if(n.tagged&&i){const p=semParent(i);if(p>=0)E.push({a:p,b:i,git:0})}});
+E.forEach(e=>{const a=N[e.a],b=N[e.b];e.rest=Math.hypot(b.ax-a.ax,b.ay-a.ay)});
+const last=N[N.length-1];
+
+const cv=$('cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
+const FONT='700 11px '+getComputedStyle(document.documentElement).getPropertyValue('--mono');
+function measure(){ctx.font=FONT;N.forEach(n=>{n.tw=n.tagged?ctx.measureText(n.c.tag).width+14:0;n.wd=n.bw+n.tw})}
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
+
+/* 카메라 */
+const cam={s:1,x:0,y:0},tc={s:1,x:0,y:0};let follow=true;
+function home(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;N.forEach(n=>{x0=Math.min(x0,n.ax-n.bw/2);x1=Math.max(x1,n.ax-n.bw/2+n.wd);y0=Math.min(y0,n.ay-12);y1=Math.max(y1,n.ay+12)});
+  const top=Math.min(140,H*.18),bot=card.classList.contains('on')?Math.min(card.offsetHeight+24,H*.5):40,side=28;
+  const s=Math.max(.25,Math.min(3,(W-side*2)/(x1-x0||1),(H-top-bot)/(y1-y0||1)));
+  return{s,x:side+((W-side*2)-(x1-x0)*s)/2-x0*s,y:top+((H-top-bot)-(y1-y0)*s)/2-y0*s}}
+function fit(){Object.assign(tc,home());follow=true;zt=null;inert.x=inert.y=0}
+const toW=(x,y)=>[(x-cam.x)/cam.s,(y-cam.y)/cam.s];
+
+/* 물리: 제자리(앵커) 스프링 + 간선 스프링 + 라벨끼리 밀어내기 */
+const KA=.002,KE=.0045,DAMP=.875,REP=.02,TICK=1000/60;let t0=performance.now(),drag=null,sel=null;
+function step(t){
+  N.forEach(n=>{n.fx=(n.ax-n.x)*KA;n.fy=(n.ay-n.y)*KA;if(!RM){n.fx+=Math.sin(t*.0009+n.i*1.7)*.012;n.fy+=Math.cos(t*.0011+n.i*2.3)*.012}});
+  E.forEach(e=>{const a=N[e.a],b=N[e.b];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;const f=(d-e.rest)*KE/d;a.fx+=dx*f;a.fy+=dy*f;b.fx-=dx*f;b.fy-=dy*f});
+  for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],b=N[j];
+    const ax=a.x-a.bw/2+a.wd/2,bx=b.x-b.bw/2+b.wd/2,ra=Math.max(a.wd,a.h)/2+5,rb=Math.max(b.wd,b.h)/2+5;
+    let dx=bx-ax,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,o=ra+rb-d;if(o>0){const f=o*REP/d;a.fx-=dx*f;a.fy-=dy*f;b.fx+=dx*f;b.fy+=dy*f}}
+  N.forEach(n=>{if(drag&&drag.n===n){n.vx=n.vy=0;return}n.vx=(n.vx+n.fx)*DAMP;n.vy=(n.vy+n.fy)*DAMP;n.x+=n.vx;n.y+=n.vy})}
+
+function hatch(x,y,w,h,lw){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.strokeStyle=TC.accent;ctx.lineWidth=lw;
+  for(let k=-h;k<w;k+=3.2){ctx.beginPath();ctx.moveTo(x+k,y+h);ctx.lineTo(x+k+h,y);ctx.stroke()}ctx.restore();ctx.strokeRect(x,y,w,h)}
+function draw(t){
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.setTransform(DPR*cam.s,0,0,DPR*cam.s,DPR*cam.x,DPR*cam.y);const px=1/cam.s;
+  const near=sel?new Set([sel.i,...E.filter(e=>e.a===sel.i||e.b===sel.i).flatMap(e=>[e.a,e.b])]):null;
+  E.forEach(e=>{const a=N[e.a],b=N[e.b];const lit=!sel||e.a===sel.i||e.b===sel.i;ctx.globalAlpha=lit?1:.25;
+    ctx.strokeStyle=e.git?TC.doc:TC.accent;ctx.lineWidth=(e.git?1:1.6)*px;ctx.setLineDash(e.git?[3*px,4*px]:[]);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()});
+  ctx.setLineDash([]);ctx.font=FONT;ctx.textBaseline='middle';
+  N.forEach(n=>{ctx.globalAlpha=!near||near.has(n.i)?1:.3;const x=n.x-n.bw/2,y=n.y-n.h/2;
+    if(!n.tagged){ctx.fillStyle=TC.node;ctx.fillRect(x,y,n.bw,n.h);ctx.strokeStyle=n===sel?TC.accent:TC.doc;ctx.lineWidth=1.5;ctx.strokeRect(x+.75,y+.75,n.bw-1.5,n.h-1.5);return}
+    const on=n===sel;ctx.fillStyle=on?TC.accent:TC.node;ctx.fillRect(x+n.bw,y,n.tw,n.h);
+    ctx.strokeStyle=TC.accent;ctx.lineWidth=1.8;ctx.strokeRect(x+n.bw-.9,y+.9,n.tw,n.h-1.8);
+    const blink=n===last&&!RM&&Math.floor(t/550)%2;ctx.globalAlpha*=blink?.25:1;
+    if(n.c.kind==='patch')hatch(x+.9,y+.9,n.bw-1.8,n.h-1.8,1.4);else{ctx.fillStyle=TC.accent;ctx.fillRect(x,y,n.bw,n.h)}
+    ctx.globalAlpha=!near||near.has(n.i)?1:.3;ctx.fillStyle=on?TC.onAccent:TC.ink;ctx.fillText(n.c.tag,x+n.bw+7,n.y+.5)});
+  ctx.globalAlpha=1}
+
+/* 배경(테마 background.type): "silk" = WebGL로 그린 접힌 비단 같은 그라디언트. 천천히 울렁이고, 지도를 움직이면 느리게 따라온다(시차).
+   크기는 유한해서 멀리 가면 바탕색으로 사라진다. 그레인은 픽셀마다 평균 0인 근사 정규분포 잡음을 밝기에 맞춰 더하고, 고정되어 움직이지 않는다.
+   팔레트 8색의 자리는 고정(왼쪽 위 → 오른쪽 위 → 가운데 위 → 오른쪽 아래 → 왼쪽 아래 → 가운데 아래 → 맨 왼쪽 아래 → 맨 오른쪽 아래).
+   mode "add": 어두운 바탕에 색을 더함 / "multiply": 밝은 바탕에 색을 곱함. 그 밖의 type은 CSS --page만 쓴다. */
+const BG=(()=>{const B=THEME.background||{};if(B.type!=='silk')return null;const c=$('bg');let gl=null;try{gl=c.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false})}catch(_){}
+  if(!gl)return null;
+  const vs='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+  const fs=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec2 uR;uniform float uT,uZ,uS,uG,uV,uStr,uSat,uGr,uWob,uMode;uniform vec2 uP;uniform vec3 uC[8],uB;
+float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float g(vec2 p,vec2 c,float r){vec2 d=p-c;return exp(-dot(d,d)/(r*r));}
+void main(){vec2 f=vec2(gl_FragCoord.x,uR.y-gl_FragCoord.y);float R=max(uR.x,uR.y);
+  vec2 q=(f-.5*uR-uP)/(R*uZ);float t=uT*.4;float a=(.018+.016*uV)*uWob;
+  vec2 w=q+a*vec2(sin(q.y*3.1+t*.33+sin(q.x*2.+t*.21)),cos(q.x*2.7-t*.29));
+  w+=a*.45*vec2(sin(q.y*6.3-t*.47),cos(q.x*5.7+t*.41));
+  vec3 c=uC[0]*g(w,vec2(-.40,-.44),.44)+uC[1]*g(w,vec2(.32,-.32),.46)
+    +uC[2]*g(w,vec2(-.02,-.24),.22)+uC[3]*g(w,vec2(.44,.26),.33)
+    +uC[4]*g(w,vec2(-.24,.28),.40)+uC[5]*g(w,vec2(-.02,.40),.24)
+    +uC[6]*g(w,vec2(-.48,.58),.36)+uC[7]*g(w,vec2(.44,.62),.30);
+  float cy=.45*w.x+.02+.10*sin(w.x*2.6+t*.19),d=(w.y-cy)*.91;
+  c*=1.-.86*exp(-d*d/.017);c+=vec3(.62,.64,.58)*.16*exp(-(d+.16)*(d+.16)/.0026);
+  float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,uSat);
+  float e=smoothstep(1.35,.7,length(q*vec2(1.,.82)));
+  vec3 col=uMode<.5?uB+c*uStr*e:uB*mix(vec3(1.),clamp(.35+.65*c,0.,1.),uStr*e);
+  float L=dot(col,vec3(.299,.587,.114));vec2 gp=floor(f/uG);
+  float n=h(gp+uS*vec2(17.13,31.7))+h(gp*1.37+uS*vec2(7.3,3.9)+11.)+h(gp.yx+uS*vec2(5.1,91.3))-1.5;
+  float k=uGr*(.3+.7*smoothstep(.0,.06,L));
+  col+=n*k*(1.+.18*vec3(h(gp+1.7)-.5,h(gp+2.9)-.5,h(gp+4.1)-.5));
+  gl_FragColor=vec4(max(col,0.),1.);}`;
+  const sh=(type,src)=>{const o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+  let pr;try{pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw 0}catch(_){return null}
+  gl.useProgram(pr);const bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+  const U={};['uR','uT','uZ','uS','uG','uV','uP','uStr','uSat','uGr','uWob','uMode','uB'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  const pal=(B.palette||[]).concat(Array(8).fill([0,0,0])).slice(0,8).flat();gl.uniform3fv(gl.getUniformLocation(pr,'uC'),new Float32Array(pal));
+  gl.uniform3fv(U.uB,new Float32Array(B.base||[.008,.008,.01]));gl.uniform1f(U.uStr,B.strength??.105);gl.uniform1f(U.uSat,B.saturation??.58);
+  gl.uniform1f(U.uGr,B.grain??.05);gl.uniform1f(U.uWob,B.wobble??1);gl.uniform1f(U.uMode,B.mode==='multiply'?1:0);
+  let d=1,v=0,lx=0,ly=0,ls=1;
+  function size(){d=Math.min(2,devicePixelRatio||1);c.width=Math.round(innerWidth*d);c.height=Math.round(innerHeight*d);gl.viewport(0,0,c.width,c.height)}
+  size();addEventListener('resize',size);
+  return{draw(t,dt){const h=home();
+      /* 카메라 중심이 기준 화면에서 얼마나 벗어났는지(기준 배율의 화면 px) → 배경은 그 30%만 움직이고, 배율은 0.25제곱만 따라간다 */
+      const cx=(W/2-cam.x)/cam.s,cy=(H/2-cam.y)/cam.s,hx=(W/2-h.x)/h.s,hy=(H/2-h.y)/h.s;
+      const px=-(cx-hx)*h.s*.3,py=-(cy-hy)*h.s*.3,z=Math.max(.6,Math.min(2.2,Math.pow(cam.s/h.s,.25)));
+      const sp=Math.hypot(cam.x-lx,cam.y-ly)/Math.max(1,dt)+Math.abs(cam.s/ls-1)*40;lx=cam.x;ly=cam.y;ls=cam.s;v+=(Math.min(1.5,sp)-v)*(1-Math.exp(-dt/(sp>v?120:600)));
+      gl.uniform2f(U.uR,c.width,c.height);gl.uniform1f(U.uT,RM?0:t/1000);gl.uniform1f(U.uZ,z);gl.uniform1f(U.uS,1.);
+      gl.uniform1f(U.uG,Math.max(1,d*.6));gl.uniform1f(U.uV,RM?0:v);gl.uniform2f(U.uP,px*d,py*d);gl.drawArrays(gl.TRIANGLES,0,3)}}})();
+let lastT=0,acc=0,zt=null;const inert={x:0,y:0},fitB=$('fit');let atHome=true;
+function frame(t){const dt=Math.min(64,lastT?t-lastT:16);lastT=t;
+  if(follow){const k=RM?1:1-Math.exp(-dt/110);cam.s+=(tc.s-cam.s)*k;cam.x+=(tc.x-cam.x)*k;cam.y+=(tc.y-cam.y)*k;
+    if(Math.abs(tc.s-cam.s)<1e-4*tc.s&&Math.abs(tc.x-cam.x)<.2&&Math.abs(tc.y-cam.y)<.2){Object.assign(cam,tc);follow=false}}
+  if(zt){const k=RM?1:1-Math.exp(-dt/75);cam.s+=(zt.s-cam.s)*k;if(Math.abs(zt.s-cam.s)<1e-4*zt.s){cam.s=zt.s}cam.x=zt.px-zt.wx*cam.s;cam.y=zt.py-zt.wy*cam.s;if(cam.s===zt.s)zt=null}
+  if(inert.x||inert.y){cam.x+=inert.x*dt;cam.y+=inert.y*dt;const f=Math.exp(-dt/260);inert.x*=f;inert.y*=f;if(Math.hypot(inert.x,inert.y)<.008)inert.x=inert.y=0}
+  acc+=dt;let k=0;while(acc>=TICK&&k<5){step(t);acc-=TICK;k++}if(k===5)acc=0;
+  draw(t);if(BG)BG.draw(t,dt);
+  const h=home(),now=Math.abs(cam.s-h.s)<.015*h.s&&Math.abs(cam.x-h.x)<6&&Math.abs(cam.y-h.y)<6;
+  if(now!==atHome){atHome=now;fitB.classList.toggle('on',!now)}
+  requestAnimationFrame(frame)}
+
+/* 방향 나침반: 기본은 6개 영역 이름, 노드를 고르면 그 커밋의 영역별 비중과 결과 방향 */
+const cmp=$('cmp'),NS='http://www.w3.org/2000/svg';
+function compass(n){let h='';U.forEach((u,k)=>{h+=`<line class="ax" x1="0" y1="0" x2="${u[0]*40}" y2="${u[1]*40}"/><text x="${u[0]*52}" y="${u[1]*52}"${n&&n.w[k]?' class="on"':''}>${AREA[k]}</text>`});
+  if(n&&n.tot){const mx=Math.max(...n.w);U.forEach((u,k)=>{if(n.w[k]){const r=6+34*Math.sqrt(n.w[k]/mx);h+=`<line class="ray" x1="0" y1="0" x2="${(u[0]*r).toFixed(1)}" y2="${(u[1]*r).toFixed(1)}"/>`}});
+    h+=`<circle class="res" cx="${(n.ux*40).toFixed(1)}" cy="${(n.uy*40).toFixed(1)}" r="3.5"/>`}
+  else h+=`<rect x="-2" y="-2" width="4" height="4" fill="${TC.doc}"/>`;cmp.innerHTML=h}
+
+const card=$('card');
+function select(n){sel=n;compass(n);if(!n){card.classList.remove('on');return}
+  const c=n.c,prev=C.slice(0,n.i).reverse().find(p=>p.size!=null),ds=prev&&c.size!=null?c.size-prev.size:0;
+  card.innerHTML=`<div class="hd"><span class="tg k-${c.kind}"><i></i><b>${esc(c.tag||c.h)}</b></span><span class="kd">${KIND[c.kind]}</span><span>${when(c.date)}</span>${c.tag?`<span>${esc(c.h)}</span>`:''}${c.recon?'<span title="원본이 남아 있지 않아 이후 수정을 되돌려 재구성하고 당시 테스트로 검증한 버전">재구성</span>':''}</div>
+    <h3>${esc(c.title)}</h3>${c.note?`<p>${esc(c.note)}</p>`:''}${c.bullets.length?`<ul>${c.bullets.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
+    <div class="ft"><span><span class="add">+${c.add}</span> <span class="del">−${c.del}</span></span>${c.tag&&c.size!=null?`<span>${KB(c.size)}${ds?` (${ds>0?'+':'−'}${KB(Math.abs(ds))})`:''}</span>`:''}</div>
+    <button class="fx" aria-expanded="false">[+] 바뀐 파일 ${c.files.length}</button><div class="fl">${c.files.map((f,k)=>{const fm=Math.max(1,...c.files.map(g=>g.a+g.d)),why=f.x!=null?'':WHY[f.why||'none'];
+      return `<button class="fr" data-k="${k}"${why?' disabled':''}><code>${esc(f.p)}</code><span class="n"><span class="add">+${f.a}</span> <span class="del">−${f.d}</span></span><i><b style="width:${(f.a/fm*100).toFixed(1)}%"></b><s style="width:${(f.d/fm*100).toFixed(1)}%"></s></i><em>${why?esc(why):'›'}</em></button>`}).join('')}</div>`;
+  card.scrollTop=0;card.classList.add('on');
+  /* 카드가 노드를 가리면 노드를 남은 화면 가운데로 옮긴다 */
+  const free=H-Math.min(card.offsetHeight+24,H*.5),sx=n.x*cam.s+cam.x,sy=n.y*cam.s+cam.y,wide=W>=760;
+  const fx0=wide?0:0,fx1=wide?W-card.offsetWidth-24:W,fy1=wide?H:free;
+  if(sx<fx0+30||sx>fx1-60||sy<40||sy>fy1-30){tc.s=cam.s;tc.x=(fx0+fx1)/2-n.x*cam.s-n.wd*cam.s/2;tc.y=Math.max(150,fy1/2)-n.y*cam.s;follow=true}}
+
+card.addEventListener('click',e=>{const x=e.target.closest('.fx');if(x){const l=card.querySelector('.fl'),o=l.classList.toggle('on');x.setAttribute('aria-expanded',o);x.textContent=(o?'[−] ':'[+] ')+'바뀐 파일 '+sel.c.files.length;return}
+  const r=e.target.closest('.fr');if(r&&!r.disabled&&sel)openCode(sel.c,sel.c.files[+r.dataset.k])});
+const code=$('code'),srcEl=$('src'),mm=$('mm');let codeText='',lastFocus=null;
+function openCode(c,f){const L=f.x.split('\n');let o=0,n=0,h='';const marks=[];
+  L.forEach((ln,k)=>{const t=ln[0],cls=t==='+'?'a':t==='-'?'d':'';if(t!=='+')o++;if(t!=='-')n++;
+    if(cls&&(!marks.length||marks[marks.length-1].end!==k-1||marks[marks.length-1].t!==cls))marks.push({k,end:k,t:cls});else if(cls)marks[marks.length-1].end=k;
+    h+=`<div class="l ${cls}" id="L${k}"><i>${t==='+'?'':o}</i><i>${t==='-'?'':n}</i><b>${t===' '?'':t}</b><code>${esc(ln.slice(1))||' '}</code></div>`});
+  srcEl.innerHTML=`<div>${h}</div>`;codeText=L.filter(l=>l[0]!=='-').map(l=>l.slice(1)).join('\n');
+  const tot=Math.max(1,L.length);mm.innerHTML=marks.map(m=>`<u class="${m.t}" data-k="${m.k}" style="top:${(m.k/tot*100).toFixed(2)}%;height:${((m.end-m.k+1)/tot*100).toFixed(2)}%"></u>`).join('');
+  $('cpath').textContent=f.p;$('cmeta').textContent=`${c.tag||c.h} · +${f.a} −${f.d} · ${L.length}줄`;$('cc').textContent='복사';
+  lastFocus=document.activeElement;code.classList.add('on');code.setAttribute('aria-hidden','false');$('cb').focus({preventScroll:true});
+  srcEl.scrollTop=0;srcEl.scrollLeft=0;if(marks.length&&marks[0].k>3)requestAnimationFrame(()=>jump(marks[0].k))}
+function jump(k){const el=$('L'+k);if(!el)return;srcEl.scrollTo({top:Math.max(0,el.offsetTop-srcEl.clientHeight*.3),behavior:RM?'auto':'smooth'});el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}
+function closeCode(){code.classList.remove('on');code.setAttribute('aria-hidden','true');if(lastFocus)lastFocus.focus({preventScroll:true})}
+$('cb').addEventListener('click',closeCode);
+mm.addEventListener('click',e=>{const u=e.target.closest('u');if(u)return jump(+u.dataset.k);const r=mm.getBoundingClientRect(),q=(e.clientY-r.top)/r.height;
+  const ls=srcEl.firstElementChild.children;const k=Math.round(q*(ls.length-1));srcEl.scrollTo({top:Math.max(0,ls[k].offsetTop-srcEl.clientHeight*.3),behavior:RM?'auto':'smooth'})});
+$('cc').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(codeText);$('cc').textContent='복사됨'}catch(_){$('cc').textContent='복사 안 됨'}});
+function hit(wx,wy){for(let k=N.length-1;k>=0;k--){const n=N[k],pad=n.tagged?4:9;const x=n.x-n.bw/2;
+  if(wx>=x-pad&&wx<=x+n.wd+pad&&wy>=n.y-n.h/2-pad&&wy<=n.y+n.h/2+pad)return n}return null}
+
+/* 입력: 한 손가락 = 노드 끌기 또는 화면 이동, 두 손가락 = 확대, 휠 = 확대, 탭 = 선택 */
+const P=new Map();let pan=null,pinch=null,down=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});follow=false;zt=null;inert.x=inert.y=0;
+  if(P.size===1){const [wx,wy]=toW(e.clientX,e.clientY),n=hit(wx,wy);down={x:e.clientX,y:e.clientY,t:performance.now(),n,moved:0};
+    if(n)drag={n,dx:n.x-wx,dy:n.y-wy,vx:0,vy:0,lx:wx,ly:wy,lt:e.timeStamp};else pan={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,vx:0,vy:0,lx:e.clientX,ly:e.clientY,lt:e.timeStamp};cv.classList.add('grab')}
+  else if(P.size===2){drag=null;pan=null;down=null;const [a,b]=[...P.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,s:cam.s,w:toW(mx,my)}}});
+cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
+  if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down.moved=1;
+  if(pinch&&P.size===2){const [a,b]=[...P.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    cam.s=Math.max(.2,Math.min(6,pinch.s*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));cam.x=mx-pinch.w[0]*cam.s;cam.y=my-pinch.w[1]*cam.s}
+  else if(drag){const [wx,wy]=toW(e.clientX,e.clientY),d=Math.max(1,e.timeStamp-drag.lt);drag.vx=drag.vx*.6+(wx-drag.lx)/d*.4;drag.vy=drag.vy*.6+(wy-drag.ly)/d*.4;drag.lx=wx;drag.ly=wy;drag.lt=e.timeStamp;drag.n.x=wx+drag.dx;drag.n.y=wy+drag.dy}
+  else if(pan){const d=Math.max(1,e.timeStamp-pan.lt);pan.vx=pan.vx*.6+(e.clientX-pan.lx)/d*.4;pan.vy=pan.vy*.6+(e.clientY-pan.ly)/d*.4;pan.lx=e.clientX;pan.ly=e.clientY;pan.lt=e.timeStamp;cam.x=pan.cx+e.clientX-pan.x;cam.y=pan.cy+e.clientY-pan.y}});
+function up(e){P.delete(e.pointerId);if(down&&!down.moved&&performance.now()-down.t<400)select(down.n===sel?null:down.n);
+  const fresh=o=>o&&e.timeStamp-o.lt<90;
+  if(!RM&&!P.size&&fresh(pan)&&!(down&&!down.moved)){const cl=v=>Math.max(-2.5,Math.min(2.5,v));inert.x=cl(pan.vx);inert.y=cl(pan.vy)}
+  if(drag&&fresh(drag)){drag.n.vx=drag.vx*TICK*.5;drag.n.vy=drag.vy*TICK*.5}
+  down=null;drag=null;pan=null;if(P.size<2)pinch=null;
+  if(P.size===1){const p=[...P.values()][0];pan={x:p.x,y:p.y,cx:cam.x,cy:cam.y,vx:0,vy:0,lx:p.x,ly:p.y,lt:e.timeStamp}}if(!P.size)cv.classList.remove('grab')}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();follow=false;inert.x=inert.y=0;const [wx,wy]=toW(e.clientX,e.clientY),base=zt?zt.s:cam.s;
+  zt={s:Math.max(.2,Math.min(6,base*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0018)))),px:e.clientX,py:e.clientY,wx,wy}},{passive:false});
+cv.addEventListener('dblclick',e=>{if(!hit(...toW(e.clientX,e.clientY)))fit()});
+$('fit').addEventListener('click',fit);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(code.classList.contains('on'))closeCode();else select(null)}});
+addEventListener('resize',()=>{resize();fit()});
+
+resize();measure();compass(null);fit();Object.assign(cam,tc);follow=false;requestAnimationFrame(frame);
+if(document.fonts)document.fonts.ready.then(()=>{measure()});
+}
+</script>
+</body>
+</html>

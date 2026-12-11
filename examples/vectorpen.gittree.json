@@ -1,0 +1,16 @@
+{
+  "title": "Vector Pen",
+  "areas": [
+    {"name": "기하",   "match": ["src/geo*"],                       "angle": -90},
+    {"name": "엔진",   "match": ["src/core.js", "src/app.js"],      "angle": -30},
+    {"name": "화면",   "match": ["src/ui.js", "src/shell.html"],    "angle": -150},
+    {"name": "테스트", "match": ["tests/*"],                        "angle": 30},
+    {"name": "문서",   "match": ["*.md", ".gitignore", "docs*"],    "angle": 90},
+    {"name": "도구",   "match": ["*"],                              "angle": 150}
+  ],
+  "exclude": ["dist/*"],
+  "size_file": "dist/index.html",
+  "reconstructed": ["v1.0", "v2.0", "v2.1"],
+  "kind_override": {"v2.2": "patch"},
+  "theme": "grain-lime"
+}

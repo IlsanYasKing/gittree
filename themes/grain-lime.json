@@ -1,0 +1,26 @@
+{
+  "name": "grain-lime",
+  "label": "어두운 그레인 + 라임",
+  "scheme": "dark",
+  "glass": "dark",
+  "colors": {
+    "accent": "#c5f23a", "onAccent": "#000000", "ink": "#eef6dc", "dim": "#8b927d", "faint": "#4a4f40",
+    "doc": "#5e6649", "del": "#ff6b5b", "node": "#000000", "panel": "#000000",
+    "line": "#1e1e1e", "line2": "#151515", "axis": "#1f2410",
+    "sheet": "rgba(5,5,6,.965)", "code": "#c9cfbd", "addBg": "rgba(197,242,58,.085)", "delBg": "rgba(255,107,91,.08)", "delInk": "#b59a96",
+    "page": "radial-gradient(120% 90% at 70% 20%,#0d0d0c,#040405 70%)", "glow": "rgba(197,242,58,.7)"
+  },
+  "fonts": {
+    "sans": "\"Pretendard Variable\",Pretendard,system-ui,-apple-system,\"Apple SD Gothic Neo\",sans-serif",
+    "mono": "\"JetBrains Mono\",ui-monospace,SFMono-Regular,Menlo,monospace",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css",
+      "https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/700.css"
+    ]
+  },
+  "background": {
+    "type": "silk", "mode": "add",
+    "base": [0.008, 0.008, 0.010], "strength": 0.105, "saturation": 0.58, "grain": 0.05, "wobble": 1,
+    "palette": [[0.40,0.62,0.60],[0.78,0.64,0.32],[0.72,0.66,0.56],[0.70,0.22,0.20],[0.66,0.58,0.70],[0.70,0.50,0.68],[0.27,0.29,0.68],[0.30,0.47,0.49]]
+  }
+}
