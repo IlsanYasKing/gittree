@@ -11,7 +11,7 @@
 코드는 압축해 따로 두므로 처음 열 때 읽는 데이터는 커밋 정보뿐이다.
 제외 경로(생성물), 바이너리, 바뀐 양이 max_diff(바이트)를 넘는 파일은 코드를 넣지 않는다.
 """
-import argparse, base64, fnmatch, json, os, subprocess, sys, zlib
+import argparse, base64, fnmatch, itertools, json, os, re, subprocess, sys, zlib
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,6 +26,8 @@ DEFAULTS = {
     'docs_prefix': 'docs',      # 태그 없는 커밋 중 이 접두어로 시작하면 문서 커밋
     'max_diff': 400_000,        # 한 커밋에서 파일 하나의 바뀐 양이 이보다 크면 코드를 넣지 않는다(바이트)
     'theme': 'grain-lime',
+    'tag_pattern': r'^v?\d+(\.\d+){0,2}$',   # 버전으로 칠 태그(정규식). 나머지 태그는 카드에 이름만 보인다
+    'binary_line_bytes': 40,    # 바이너리 변경은 바뀐 바이트 수 ÷ 이 값을 줄 수로 쳐서 길이·방향에 넣는다
 }
 
 
@@ -101,6 +103,21 @@ def parse_patch(raw):
     return secs
 
 
+def binary_blobs(root, commit, want):
+    """바이너리 파일의 바뀐 크기(바이트): 경로 → |새 크기 − 옛 크기| (새로 생기거나 지워지면 그 크기)"""
+    raw = git(root, 'show', '--format=', '--raw', '--no-abbrev', '-z', *DIFF_OPTS, commit).decode('utf-8', 'replace').split('\0')
+    size = lambda sha: 0 if set(sha) == {'0'} else int(git(root, 'cat-file', '-s', sha))
+    out, i = {}, 0
+    while i + 1 < len(raw):
+        meta, path = raw[i], raw[i + 1]
+        i += 2
+        if not meta.startswith(':') or path not in want:
+            continue
+        _, _, old, new, _ = meta[1:].split(' ')
+        out[path] = abs(size(new) - size(old))
+    return out
+
+
 def collect(root, cfg):
     """커밋 목록(배치·카드용)과 코드 저장소(코드 보기용)를 따로 만든다.
 
@@ -109,10 +126,12 @@ def collect(root, cfg):
       [-2, x]        이어 붙일 수 없을 때만: 파일 전체 + 줄 표시(' '/'+'/'-')
     파일 전체를 커밋마다 다시 넣지 않으므로, 크기는 바뀐 줄 수에 비례한다."""
     raw = git(root, 'log', '--reverse', '--date-order', '--format=%H%x1f%P%x1f%h%x1f%aI%x1f%s%x1f%b%x1e').decode('utf-8')
-    tags = {}
+    # 태그: 한 커밋에 여러 개일 수 있다. 버전 모양(tag_pattern)인 것 중 가장 높은 것이 그 커밋의 버전이다
+    tags, vpat = {}, re.compile(cfg['tag_pattern'])
     for line in git(root, 'tag', '--format=%(refname:short)%09%(*objectname)%09%(objectname)').decode().splitlines():
         name, deref, obj = (line.split('\t') + ['', ''])[:3]
-        tags[deref or obj] = name
+        tags.setdefault(deref or obj, []).append(name)
+    vkey = lambda t: tuple(int(x) for x in re.findall(r'\d+', t))
     recs = []
     for rec in raw.strip('\x1e\n').split('\x1e'):
         rec = rec.strip('\n')
@@ -143,6 +162,8 @@ def collect(root, cfg):
         stat = [x for x in git(root, 'show', '--format=', '--numstat', '-z', *DIFF_OPTS, full).decode('utf-8', 'replace').split('\0') if x]
         patch = parse_patch(git(root, 'show', '--format=', '-p', '-U0', *DIFF_OPTS, full))
         files, add, dele = [], 0, 0
+        want = {l.split('\t', 2)[2] for l in stat if l.startswith('-\t')}
+        blobs = binary_blobs(root, full, want) if want else {}
         for n, l in enumerate(stat):
             a, d, path = l.split('\t', 2)
             binary = a == '-'
@@ -154,6 +175,8 @@ def collect(root, cfg):
                 f['why'] = 'gen'
             elif binary or hunks is None:
                 f['why'] = 'bin'
+                if path in blobs:   # 줄 수가 없으므로 바뀐 바이트 수를 줄 수로 환산해 길이·방향에 넣는다
+                    f['b'] = max(1, round(blobs[path] / cfg['binary_line_bytes']))
                 st[path] = None
             elif sum(len(s) for h in hunks for s in h[2]) > cfg['max_diff']:
                 f['why'] = 'big'
@@ -184,28 +207,142 @@ def collect(root, cfg):
                 size = len(git(root, 'show', f"{full}:{cfg['size_file']}"))
             except subprocess.CalledProcessError:
                 size = None
-        tag = tags.get(full)
+        names = tags.get(full, [])
+        vers = sorted((t for t in names if vpat.match(t)), key=vkey)
+        tag = vers[-1] if vers else None
         title = subject.split(': ', 1)[1] if ': ' in subject else subject
-        commits.append({'h': short, 'date': date, 'tag': tag, 'kind': kind_of(tag, subject, cfg), 'title': title,
+        commits.append({'h': short, 'full': full, 'parents': parents.split(), 'subject': subject, 'date': date, 'tag': tag,
+                        'tags': [t for t in names if t != tag], 'kind': kind_of(tag, subject, cfg), 'title': title,
                         'note': ' '.join(para), 'bullets': bullets, 'files': files, 'add': add, 'del': dele,
                         'size': size, 'recon': tag in cfg['reconstructed']})
     return commits, code
 
 
-def assign_areas(commits, cfg):
-    """파일마다 영역 번호(r)를 붙이고, 영역 이름·방향(도) 목록을 돌려준다. 제외 경로는 r=-1."""
-    files = [f for c in commits for f in c['files'] if f.get('why') != 'gen']
-    if cfg['areas'] == 'auto':
-        top = lambda p: p.split('/', 1)[0] + '/' if '/' in p else '(루트)'
-        weight = Counter()
+MERGE_NAME = [re.compile(p) for p in (r"^Merge branch '([^']+)'", r'^Merge pull request #\d+ from [^/\s]+/(\S+)',
+                                       r"^Merge remote-tracking branch '(?:[^/']+/)?([^']+)'", r'^Merge branch (\S+)')]
+
+
+def assign_lanes(root, commits):
+    """브랜치(레인) 나누기. 레인 0은 HEAD에서 첫 부모만 따라간 줄기다.
+    병합 커밋의 둘째 이후 부모에서 첫 부모를 따라 거슬러 올라가며, 아직 레인이 없는 커밋들이 새 레인 하나가 된다.
+    레인 이름은 병합 커밋 제목(Merge branch 'x', Merge pull request #n from u/x)이나 그 커밋을 가리키는 브랜치에서 얻는다."""
+    idx = {c['full']: i for i, c in enumerate(commits)}
+    for c in commits:
+        c['p'] = [idx[p] for p in c['parents'] if p in idx]
+    heads = {}
+    for line in git(root, 'for-each-ref', '--format=%(objectname)%09%(refname:short)', 'refs/heads').decode().splitlines():
+        sha, name = line.split('\t', 1)
+        heads.setdefault(sha, name)
+    try:
+        cur = git(root, 'rev-parse', '--abbrev-ref', 'HEAD').decode().strip()
+    except subprocess.CalledProcessError:
+        cur = 'HEAD'
+    lane = [None] * len(commits)
+    lanes = [{'name': cur}]
+    q = len(commits) - 1
+    while q is not None and lane[q] is None:
+        lane[q] = 0
+        q = commits[q]['p'][0] if commits[q]['p'] else None
+    for i in range(len(commits) - 1, -1, -1):   # 최신 병합부터: 바깥 브랜치가 먼저 레인을 얻는다
+        if lane[i] is None:   # HEAD에서 닿지 않는 커밋은 없지만, 첫 부모 줄기 밖의 끝 커밋이면 자기 레인
+            lanes.append({'name': heads.get(commits[i]['full'], '')})
+            q = i
+            while q is not None and lane[q] is None:
+                lane[q] = len(lanes) - 1
+                q = commits[q]['p'][0] if commits[q]['p'] else None
+        for p in commits[i]['p'][1:]:
+            if lane[p] is not None:
+                continue
+            name = next((m.group(1) for r in MERGE_NAME for m in [r.match(commits[i]['subject'])] if m), '')
+            lanes.append({'name': name or heads.get(commits[p]['full'], '')})
+            q = p
+            while q is not None and lane[q] is None:
+                lane[q] = len(lanes) - 1
+                q = commits[q]['p'][0] if commits[q]['p'] else None
+    for i, c in enumerate(commits):
+        c['ln'] = lane[i]
+        for k in ('full', 'parents', 'subject'):
+            del c[k]
+    return lanes
+
+
+def amount(f):
+    """길이·방향에 쓰는 바뀐 양: 줄 수, 바이너리는 환산한 줄 수"""
+    return f['a'] + f['d'] + f.get('b', 0)
+
+
+def auto_groups(files, limit):
+    """auto 영역: 맨 위 폴더에서 시작해, 바뀐 양의 절반 이상이 한 폴더에 몰려 있으면 그 폴더를 한 단계 더 나눈다(최대 4번).
+    나뉜 폴더 바로 아래 파일은 '폴더/·' 영역이 된다."""
+    split = set()
+
+    def key(p):
+        parts = p.split('/')
+        k = parts[0]
+        for j in range(1, len(parts)):
+            if k not in split:
+                break
+            k = k + '/' + parts[j] if j < len(parts) - 1 else k + '/·'
+        return k if len(parts) > 1 or '/' in k else '(루트)'
+
+    for _ in range(4):
+        w = Counter()
         for f in files:
-            weight[top(f['p'])] += f['a'] + f['d']
-        names = [k for k, _ in weight.most_common(cfg['auto_areas'])]
-        overflow = len(weight) > len(names)
-        if overflow:
-            names = names[:cfg['auto_areas'] - 1]
-        areas = [{'name': n.rstrip('/'), 'test': (lambda n: lambda p: top(p) == n)(n)} for n in names]
-        if overflow:
+            w[key(f['p'])] += amount(f)
+        tot = sum(w.values()) or 1
+        top, tw = w.most_common(1)[0] if w else ('', 0)
+        if tw / tot < .5 or top.endswith('/·') or top == '(루트)' or not any(f['p'].startswith(top + '/') and '/' in f['p'][len(top) + 1:] or
+                                                                          f['p'].startswith(top + '/') for f in files):
+            break
+        split.add(top)
+        sub = Counter()
+        for f in files:
+            sub[key(f['p'])] += amount(f) if key(f['p']).startswith(top + '/') else 0
+        if len([k for k, v in sub.items() if v]) < 2:   # 나눠도 하나뿐이면 의미 없다
+            split.discard(top)
+            break
+    w = Counter()
+    for f in files:
+        w[key(f['p'])] += amount(f)
+    names = [k for k, _ in w.most_common(limit)]
+    other = len(w) > len(names)
+    if other:
+        names = names[:limit - 1]
+    return names, other, key
+
+
+def order_by_cochange(commits, n, first):
+    """같이 바뀌는 영역끼리 이웃하도록 둥근 순서를 고른다(가장 큰 영역은 위쪽 고정).
+    섞인 커밋이 서로 반대쪽 영역을 가리켜 상쇄되는 일을 줄인다. 영역이 8개 이하라 모든 순서를 본다."""
+    C = [[0] * n for _ in range(n)]
+    for c in commits:
+        w = [0] * n
+        for f in c['files']:
+            if f['r'] >= 0:
+                w[f['r']] += amount(f)
+        for i in range(n):
+            for j in range(i + 1, n):
+                C[i][j] += min(w[i], w[j])
+                C[j][i] = C[i][j]
+    rest = [i for i in range(n) if i != first]
+    best, order = -1, [first] + rest
+    for perm in itertools.permutations(rest):
+        o = (first,) + perm
+        score = sum(C[o[k]][o[(k + 1) % n]] for k in range(n))
+        if score > best:
+            best, order = score, list(o)
+    return order
+
+
+def assign_areas(commits, cfg):
+    """파일마다 영역 번호(r)를 붙이고, 영역 이름·방향(도) 목록을 돌려준다. 제외 경로는 r=-1.
+    방향은 '어디를 고쳤나'만 나타낸다. 각도: 설정에 있으면 그대로, 없으면 고르게 나누되 auto는 같이 바뀌는 영역끼리 이웃하게."""
+    files = [f for c in commits for f in c['files'] if f.get('why') != 'gen']
+    auto = cfg['areas'] == 'auto'
+    if auto:
+        names, other, key = auto_groups(files, cfg['auto_areas'])
+        areas = [{'name': n, 'test': (lambda n: lambda p: key(p) == n)(n)} for n in names]
+        if other:
             areas.append({'name': '기타', 'test': lambda p: True})
     else:
         areas = [{'name': a['name'], 'angle': a.get('angle'), 'test': (lambda g: lambda p: match(p, g))(a['match'])}
@@ -216,7 +353,12 @@ def assign_areas(commits, cfg):
         for f in c['files']:
             f['r'] = -1 if f.get('why') == 'gen' else next(i for i, a in enumerate(areas) if a['test'](f['p']))
     n = len(areas)
-    angles = [a.get('angle') if a.get('angle') is not None else -90 + 360 * i / n for i, a in enumerate(areas)]
+    angles = [a.get('angle') for a in areas]
+    if auto and 2 < n <= 8:
+        order = order_by_cochange(commits, n, 0)
+        for pos, i in enumerate(order):
+            angles[i] = -90 + 360 * pos / n
+    angles = [x if x is not None else -90 + 360 * i / n for i, x in enumerate(angles)]
     return [a['name'] for a in areas], angles
 
 
@@ -237,7 +379,8 @@ def main():
 
     commits, code = collect(root, cfg)
     names, angles = assign_areas(commits, cfg)
-    data = {'meta': {'title': title, 'areas': names, 'angles': angles}, 'commits': commits}
+    lanes = assign_lanes(root, commits)
+    data = {'meta': {'title': title, 'areas': names, 'angles': angles, 'lanes': lanes}, 'commits': commits}
 
     tpl = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
     # </script> 등으로 스크립트가 끊기지 않게 < 를 이스케이프한다

@@ -8,7 +8,8 @@
     "doc": "#5e6649", "del": "#ff6b5b", "node": "#000000", "panel": "#000000",
     "line": "#1e1e1e", "line2": "#151515", "axis": "#1f2410",
     "sheet": "rgba(5,5,6,.965)", "code": "#c9cfbd", "addBg": "rgba(197,242,58,.085)", "delBg": "rgba(255,107,91,.08)", "delInk": "#b59a96",
-    "page": "radial-gradient(120% 90% at 70% 20%,#0d0d0c,#040405 70%)", "glow": "rgba(197,242,58,.7)"
+    "page": "radial-gradient(120% 90% at 70% 20%,#0d0d0c,#040405 70%)", "lanes": ["#6fb3c9", "#d0895a", "#b08ad6", "#d8c25a", "#7fcf9a", "#e07a9a"],
+    "glow": "rgba(197,242,58,.7)"
   },
   "fonts": {
     "sans": "\"Pretendard Variable\",Pretendard,system-ui,-apple-system,\"Apple SD Gothic Neo\",sans-serif",
