@@ -92,6 +92,7 @@ button{-webkit-tap-highlight-color:transparent}
     <div class="ct"><b id="cpath"></b><span id="cmeta"></span></div><button id="cc" class="glass">복사</button></div>
   <div class="cw"><div class="src" id="src"></div><div id="mm" aria-hidden="true"></div></div>
 </div>
+<!--CODE-->
 <script>
 {
 const DATA=/*DATA*/{},THEME=/*THEME*/{};
@@ -140,7 +141,8 @@ const last=N[N.length-1];
 
 const cv=$('cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
 const FONT='700 11px '+getComputedStyle(document.documentElement).getPropertyValue('--mono');
-function measure(){ctx.font=FONT;N.forEach(n=>{n.tw=n.tagged?ctx.measureText(n.c.tag).width+14:0;n.wd=n.bw+n.tw})}
+let CELL=64;
+function measure(){ctx.font=FONT;N.forEach(n=>{n.tw=n.tagged?ctx.measureText(n.c.tag).width+14:0;n.wd=n.bw+n.tw});CELL=Math.max(32,...N.map(n=>Math.max(n.wd,n.h)+10))}
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
 
 /* 카메라 */
@@ -157,9 +159,13 @@ const KA=.002,KE=.0045,DAMP=.875,REP=.02,TICK=1000/60;let t0=performance.now(),d
 function step(t){
   N.forEach(n=>{n.fx=(n.ax-n.x)*KA;n.fy=(n.ay-n.y)*KA;if(!RM){n.fx+=Math.sin(t*.0009+n.i*1.7)*.012;n.fy+=Math.cos(t*.0011+n.i*2.3)*.012}});
   E.forEach(e=>{const a=N[e.a],b=N[e.b];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;const f=(d-e.rest)*KE/d;a.fx+=dx*f;a.fy+=dy*f;b.fx-=dx*f;b.fy-=dy*f});
-  for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],b=N[j];
-    const ax=a.x-a.bw/2+a.wd/2,bx=b.x-b.bw/2+b.wd/2,ra=Math.max(a.wd,a.h)/2+5,rb=Math.max(b.wd,b.h)/2+5;
-    let dx=bx-ax,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,o=ra+rb-d;if(o>0){const f=o*REP/d;a.fx-=dx*f;a.fy-=dy*f;b.fx+=dx*f;b.fy+=dy*f}}
+  /* 라벨끼리 밀어내기: 겹칠 수 있는 이웃만 본다. 칸 크기 = 가장 큰 반지름의 2배, 자기 칸과 주변 8칸 */
+  const G=new Map();N.forEach(n=>{n.cx=n.x-n.bw/2+n.wd/2;n.r=Math.max(n.wd,n.h)/2+5;const key=Math.floor(n.cx/CELL)*65536+Math.floor(n.y/CELL);
+    const l=G.get(key);if(l)l.push(n);else G.set(key,[n])});
+  N.forEach(a=>{const gx=Math.floor(a.cx/CELL),gy=Math.floor(a.y/CELL);
+    for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const l=G.get((gx+ox)*65536+gy+oy);if(!l)continue;
+      for(const b of l){if(b.i<=a.i)continue;let dx=b.cx-a.cx,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,o=a.r+b.r-d;
+        if(o>0){const f=o*REP/d;a.fx-=dx*f;a.fy-=dy*f;b.fx+=dx*f;b.fy+=dy*f}}}});
   N.forEach(n=>{if(drag&&drag.n===n){n.vx=n.vy=0;return}n.vx=(n.vx+n.fx)*DAMP;n.vy=(n.vy+n.fy)*DAMP;n.x+=n.vx;n.y+=n.vy})}
 
 function hatch(x,y,w,h,lw){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.strokeStyle=TC.accent;ctx.lineWidth=lw;
@@ -257,7 +263,7 @@ function select(n){sel=n;compass(n);if(!n){card.classList.remove('on');return}
   card.innerHTML=`<div class="hd"><span class="tg k-${c.kind}"><i></i><b>${esc(c.tag||c.h)}</b></span><span class="kd">${KIND[c.kind]}</span><span>${when(c.date)}</span>${c.tag?`<span>${esc(c.h)}</span>`:''}${c.recon?'<span title="원본이 남아 있지 않아 이후 수정을 되돌려 재구성하고 당시 테스트로 검증한 버전">재구성</span>':''}</div>
     <h3>${esc(c.title)}</h3>${c.note?`<p>${esc(c.note)}</p>`:''}${c.bullets.length?`<ul>${c.bullets.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
     <div class="ft"><span><span class="add">+${c.add}</span> <span class="del">−${c.del}</span></span>${c.tag&&c.size!=null?`<span>${KB(c.size)}${ds?` (${ds>0?'+':'−'}${KB(Math.abs(ds))})`:''}</span>`:''}</div>
-    <button class="fx" aria-expanded="false">[+] 바뀐 파일 ${c.files.length}</button><div class="fl">${c.files.map((f,k)=>{const fm=Math.max(1,...c.files.map(g=>g.a+g.d)),why=f.x!=null?'':WHY[f.why||'none'];
+    <button class="fx" aria-expanded="false">[+] 바뀐 파일 ${c.files.length}</button><div class="fl">${c.files.map((f,k)=>{const fm=Math.max(1,...c.files.map(g=>g.a+g.d)),why=f.k!=null?'':WHY[f.why||'none'];
       return `<button class="fr" data-k="${k}"${why?' disabled':''}><code>${esc(f.p)}</code><span class="n"><span class="add">+${f.a}</span> <span class="del">−${f.d}</span></span><i><b style="width:${(f.a/fm*100).toFixed(1)}%"></b><s style="width:${(f.d/fm*100).toFixed(1)}%"></s></i><em>${why?esc(why):'›'}</em></button>`}).join('')}</div>`;
   card.scrollTop=0;card.classList.add('on');
   /* 카드가 노드를 가리면 노드를 남은 화면 가운데로 옮긴다 */
@@ -268,7 +274,29 @@ function select(n){sel=n;compass(n);if(!n){card.classList.remove('on');return}
 card.addEventListener('click',e=>{const x=e.target.closest('.fx');if(x){const l=card.querySelector('.fl'),o=l.classList.toggle('on');x.setAttribute('aria-expanded',o);x.textContent=(o?'[−] ':'[+] ')+'바뀐 파일 '+sel.c.files.length;return}
   const r=e.target.closest('.fr');if(r&&!r.disabled&&sel)openCode(sel.c,sel.c.files[+r.dataset.k])});
 const code=$('code'),srcEl=$('src'),mm=$('mm');let codeText='',lastFocus=null;
-function openCode(c,f){const L=f.x.split('\n');let o=0,n=0,h='';const marks=[];
+/* 코드 저장소: 생성기가 압축해 넣은 항목 목록. 코드 보기를 처음 열 때 한 번만 푼다.
+   항목 [prev, hunks] = 직전 버전(prev, -1이면 빈 파일)에 변경 조각 [옛 시작 줄, 옛 줄 수, [새 줄…]]을 적용한 버전
+   항목 [-2, x]       = 파일 전체 + 줄 표시(이어 붙일 수 없는 경우만) */
+let STORE=null;const VER=new Map();
+async function store(){if(STORE)return STORE;const el=$('code-data');if(!el)throw new Error('코드 없음');
+  const bin=atob(el.textContent.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const ds=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'));STORE=JSON.parse(await new Response(ds).text());return STORE}
+/* 항목 k를 줄 표시가 붙은 줄 목록으로 */
+function marked(k){const e=STORE[k];if(e[0]===-2)return e[1].split('\n');
+  const old=e[0]<0?[]:version(e[0]),out=[];let i=0;
+  for(const [a,b,nw] of e[1]){const s0=b?a-1:a;while(i<s0)out.push(' '+old[i++]);for(let j=0;j<b;j++)out.push('-'+old[i++]);nw.forEach(l=>out.push('+'+l))}
+  while(i<old.length)out.push(' '+old[i++]);return out}
+/* 항목 k 시점의 파일 줄 목록. 같은 경로의 앞 항목을 거슬러 올라간 뒤 차례로 적용하고, 최근 것만 기억한다 */
+function version(k){if(VER.has(k))return VER.get(k);const chain=[];let j=k;
+  while(j>=0&&!VER.has(j)&&STORE[j][0]!==-2){chain.push(j);j=STORE[j][0]}
+  let cur=j<0?[]:VER.has(j)?VER.get(j):STORE[j][1].split('\n').filter(l=>l[0]!=='-').map(l=>l.slice(1));
+  for(let q=chain.length-1;q>=0;q--){const e=STORE[chain[q]],nx=[];let i=0;
+    for(const [a,b,nw] of e[1]){const s0=b?a-1:a;while(i<s0)nx.push(cur[i++]);i+=b;for(const l of nw)nx.push(l)}
+    while(i<cur.length)nx.push(cur[i++]);cur=nx;if(q%16===0||q===0)remember(chain[q],cur)}
+  return cur}
+function remember(k,v){VER.set(k,v);if(VER.size>48)VER.delete(VER.keys().next().value)}
+async function openCode(c,f){let L;try{await store();L=marked(f.k)}catch(err){$('cpath').textContent=f.p;$('cmeta').textContent='코드를 열 수 없음';srcEl.innerHTML='';code.classList.add('on');code.setAttribute('aria-hidden','false');return}
+  let o=0,n=0,h='';const marks=[];
   L.forEach((ln,k)=>{const t=ln[0],cls=t==='+'?'a':t==='-'?'d':'';if(t!=='+')o++;if(t!=='-')n++;
     if(cls&&(!marks.length||marks[marks.length-1].end!==k-1||marks[marks.length-1].t!==cls))marks.push({k,end:k,t:cls});else if(cls)marks[marks.length-1].end=k;
     h+=`<div class="l ${cls}" id="L${k}"><i>${t==='+'?'':o}</i><i>${t==='-'?'':n}</i><b>${t===' '?'':t}</b><code>${esc(ln.slice(1))||' '}</code></div>`});

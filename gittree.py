@@ -7,10 +7,11 @@
 - 테마는 themes/<이름>.json 또는 JSON 파일 경로. 설정의 "theme"보다 -t가 우선한다.
 - 결과 기본 위치는 <저장소>/docs-out/gittree.html (생성물이므로 커밋하지 않는다).
 
-커밋마다 바뀐 파일의 코드를 전체 문맥 diff로 넣는다(파일 전체 + 줄마다 ' '/'+'/'-' 표시).
-제외 경로(생성물), 바이너리, max_diff를 넘는 파일은 코드를 넣지 않는다.
+코드 보기용으로 커밋마다 바뀐 조각(-U0, 병합은 첫 부모 기준)만 넣고, 브라우저가 열 때 파일 전체를 복원한다.
+코드는 압축해 따로 두므로 처음 열 때 읽는 데이터는 커밋 정보뿐이다.
+제외 경로(생성물), 바이너리, 바뀐 양이 max_diff(바이트)를 넘는 파일은 코드를 넣지 않는다.
 """
-import argparse, fnmatch, json, os, subprocess, sys
+import argparse, base64, fnmatch, json, os, subprocess, sys, zlib
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,13 +24,17 @@ DEFAULTS = {
     'reconstructed': [],        # 원본이 없어 재구성한 버전 태그
     'kind_override': {},        # 태그 → major/minor/patch (번호 규칙과 다른 경우)
     'docs_prefix': 'docs',      # 태그 없는 커밋 중 이 접두어로 시작하면 문서 커밋
-    'max_diff': 400_000,        # 파일 하나의 diff가 이보다 크면 코드를 넣지 않는다(바이트)
+    'max_diff': 400_000,        # 한 커밋에서 파일 하나의 바뀐 양이 이보다 크면 코드를 넣지 않는다(바이트)
     'theme': 'grain-lime',
 }
 
 
+GIT_CFG = ['-c', 'core.quotePath=false', '-c', 'color.ui=never']   # 한글·공백 경로를 그대로 받는다
+DIFF_OPTS = ['--diff-merges=first-parent', '--no-renames', '--no-textconv', '--no-ext-diff']   # 병합 커밋은 첫 부모 기준
+
+
 def git(root, *args):
-    return subprocess.run(['git', *args], cwd=root, capture_output=True, check=True).stdout
+    return subprocess.run(['git', *GIT_CFG, *args], cwd=root, capture_output=True, check=True).stdout
 
 
 def match(path, globs):
@@ -50,8 +55,9 @@ def kind_of(tag, subject, cfg):
 
 
 def full_diff(root, commit, path):
-    """파일 전체를 문맥으로 둔 diff. 줄마다 첫 글자가 ' ', '+', '-' 중 하나."""
-    text = git(root, 'show', '--format=', '--no-color', '--no-renames', '-U100000', commit, '--', path).decode('utf-8', 'replace')
+    """파일 전체를 문맥으로 둔 diff. 줄마다 첫 글자가 ' ', '+', '-' 중 하나.
+    변경 조각을 이어 붙일 수 없을 때(직전 버전이 바이너리이거나 너무 커서 빠진 경우)만 쓴다."""
+    text = git(root, 'show', '--format=', *DIFF_OPTS, '-U100000', commit, '--', path).decode('utf-8', 'replace')
     out, body = [], False
     for line in text.split('\n'):
         if line.startswith('@@'):
@@ -74,18 +80,56 @@ def load_theme(name):
     return load_json(path)
 
 
+def parse_patch(raw):
+    """-U0 패치 → 파일마다 변경 조각 목록 [[옛 시작 줄, 옛 줄 수, [새 줄…]], …] 또는 None(바이너리).
+    순서는 --numstat과 같다(경로순)."""
+    secs = []
+    for line in raw.split(b'\n'):
+        if line.startswith(b'diff --git '):
+            secs.append([])
+        elif not secs:
+            continue
+        elif line.startswith(b'Binary files ') or line.startswith(b'GIT binary patch'):
+            secs[-1] = None
+        elif secs[-1] is None:
+            continue
+        elif line.startswith(b'@@ '):
+            old = line.split(b' ')[1][1:].split(b',')
+            secs[-1].append([int(old[0]), int(old[1]) if len(old) > 1 else 1, []])
+        elif line[:1] == b'+' and secs[-1]:   # 머리글(+++)은 첫 조각 앞에만 있다
+            secs[-1][-1][2].append(line[1:].decode('utf-8', 'replace'))
+    return secs
+
+
 def collect(root, cfg):
-    raw = git(root, 'log', '--reverse', '--format=%H%x1f%h%x1f%aI%x1f%s%x1f%b%x1e').decode('utf-8')
+    """커밋 목록(배치·카드용)과 코드 저장소(코드 보기용)를 따로 만든다.
+
+    코드 저장소 CODE는 항목 목록이다. 커밋마다 바뀐 파일 하나가 항목 하나다.
+      [prev, hunks]  첫 부모 쪽에서 같은 경로의 직전 항목(prev, 없으면 -1 = 빈 파일)에 변경 조각을 적용하면 이번 버전
+      [-2, x]        이어 붙일 수 없을 때만: 파일 전체 + 줄 표시(' '/'+'/'-')
+    파일 전체를 커밋마다 다시 넣지 않으므로, 크기는 바뀐 줄 수에 비례한다."""
+    raw = git(root, 'log', '--reverse', '--date-order', '--format=%H%x1f%P%x1f%h%x1f%aI%x1f%s%x1f%b%x1e').decode('utf-8')
     tags = {}
     for line in git(root, 'tag', '--format=%(refname:short)%09%(*objectname)%09%(objectname)').decode().splitlines():
         name, deref, obj = (line.split('\t') + ['', ''])[:3]
         tags[deref or obj] = name
-    commits = []
+    recs = []
     for rec in raw.strip('\x1e\n').split('\x1e'):
         rec = rec.strip('\n')
-        if not rec:
-            continue
-        full, short, date, subject, body = rec.split('\x1f')
+        if rec:
+            recs.append(rec.split('\x1f'))
+    kids = Counter(r[1].split()[0] for r in recs if r[1])   # 첫 부모 기준 자식 수
+    state = {}   # 커밋 → {경로: 직전 코드 항목(-1이면 이어 붙일 수 없음)}
+    commits, code = [], []
+    for full, parents, short, date, subject, body in recs:
+        p0 = parents.split()[0] if parents else None
+        if p0 in state:
+            kids[p0] -= 1
+            st = state[p0] if kids[p0] == 0 else dict(state[p0])   # 갈라질 때만 복사한다
+            if kids[p0] == 0:
+                del state[p0]
+        else:
+            st = {}
         lines = [l for l in body.splitlines() if not l.startswith(('Co-Authored-By', 'Claude-Session'))]
         bullets, para = [], []
         for l in lines:
@@ -96,27 +140,44 @@ def collect(root, cfg):
                 bullets[-1] += ' ' + s
             elif s:
                 para.append(s)
+        stat = [x for x in git(root, 'show', '--format=', '--numstat', '-z', *DIFF_OPTS, full).decode('utf-8', 'replace').split('\0') if x]
+        patch = parse_patch(git(root, 'show', '--format=', '-p', '-U0', *DIFF_OPTS, full))
         files, add, dele = [], 0, 0
-        for l in git(root, 'show', '--numstat', '--no-renames', '--format=', full).decode('utf-8').splitlines():
+        for n, l in enumerate(stat):
             a, d, path = l.split('\t', 2)
             binary = a == '-'
             a = 0 if binary else int(a)
             d = 0 if d == '-' else int(d)
             f = {'p': path, 'a': a, 'd': d}
+            hunks = patch[n] if n < len(patch) else None
             if match(path, cfg['exclude']):
                 f['why'] = 'gen'
-            elif binary:
+            elif binary or hunks is None:
                 f['why'] = 'bin'
+                st[path] = None
+            elif sum(len(s) for h in hunks for s in h[2]) > cfg['max_diff']:
+                f['why'] = 'big'
+                st[path] = None
             else:
-                diff = full_diff(root, full, path)
-                if len(diff.encode('utf-8')) > cfg['max_diff']:
-                    f['why'] = 'big'
+                # 경로가 처음이면 빈 파일에서 시작(-1). 직전 버전이 빠져 있으면(None) 파일 전체를 넣는다
+                prev = st.get(path, -1)
+                if prev is not None:
+                    entry = [prev, hunks]
                 else:
-                    f['x'] = diff
+                    x = full_diff(root, full, path)
+                    entry = [-2, x] if len(x.encode('utf-8')) <= cfg['max_diff'] else None
+                if entry is None:
+                    f['why'] = 'big'
+                    st[path] = None
+                else:
+                    f['k'] = len(code)
+                    st[path] = len(code)
+                    code.append(entry)
             files.append(f)
             if f.get('why') != 'gen':
                 add += a
                 dele += d
+        state[full] = st
         size = None
         if cfg['size_file']:
             try:
@@ -128,7 +189,7 @@ def collect(root, cfg):
         commits.append({'h': short, 'date': date, 'tag': tag, 'kind': kind_of(tag, subject, cfg), 'title': title,
                         'note': ' '.join(para), 'bullets': bullets, 'files': files, 'add': add, 'del': dele,
                         'size': size, 'recon': tag in cfg['reconstructed']})
-    return commits
+    return commits, code
 
 
 def assign_areas(commits, cfg):
@@ -174,7 +235,7 @@ def main():
     theme = load_theme(args.theme or cfg['theme'])
     title = cfg['title'] or os.path.basename(root)
 
-    commits = collect(root, cfg)
+    commits, code = collect(root, cfg)
     names, angles = assign_areas(commits, cfg)
     data = {'meta': {'title': title, 'areas': names, 'angles': angles}, 'commits': commits}
 
@@ -185,11 +246,14 @@ def main():
     esc = lambda s: s.replace('&', '&amp;').replace('<', '&lt;').replace('"', '&quot;')
     html = (tpl.replace('{{TITLE}}', esc(title)).replace('<!--FONTS-->', fonts)
                .replace('/*THEME*/{}', js(theme)).replace('/*DATA*/{}', js(data)))
+    # 코드 저장소는 압축(zlib) + base64로 넣고, 코드 보기를 처음 열 때 브라우저가 푼다
+    packed = base64.b64encode(zlib.compress(json.dumps(code, ensure_ascii=False, separators=(',', ':')).encode('utf-8'), 9)).decode()
+    html = html.replace('<!--CODE-->', f'<script type="application/octet-stream" id="code-data">{packed}</script>')
     out = args.out or os.path.join(root, 'docs-out', 'gittree.html')
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, 'w', encoding='utf-8') as f:
         f.write(html)
-    print(out, len(commits), 'commits,', len(names), 'areas, theme', theme.get('name'))
+    print(out, len(commits), 'commits,', len(names), 'areas, theme', theme.get('name'), f'{os.path.getsize(out) / 1e6:.2f}MB')
 
 
 if __name__ == '__main__':
