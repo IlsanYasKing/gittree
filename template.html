@@ -61,16 +61,11 @@ button{-webkit-tap-highlight-color:transparent}
 #cmp .res{stroke:var(--lime);stroke-width:1.5;fill:none}
 #cmp text.on{fill:var(--ink)}
 /* card: neon = 테두리 없는 둥근 단색 판. 카드 안 색은 모두 카드 색 한 계열(cardInk)로 바뀐다.
-   처음 열 때는 가로 중앙선을 축으로 빠르게 여러 바퀴 돌다가 튕김 없이 멈춘다. 움직임 줄이기면 돌지 않고 나타난다 */
+   움직임은 CSS가 아니라 cardMotion()이 맡는다(열기·바꾸기·닫기 세 가지, 새 동작이 오면 진행 중인 동작을 먼저 취소). CSS는 열림/닫힘의 정지 상태만 정한다 */
 [data-card=neon] #card{border:0;border-radius:22px;padding:14px 18px 12px;background:var(--cardbg);color:var(--cardink);box-shadow:var(--cardglow,none);
   --lime:var(--cardink);--ink:var(--cardink);--dim:var(--carddim);--faint:var(--carddim);--doc:var(--carddim);--del:var(--cardink);--line:var(--cardline);--line2:var(--cardline);--panel:var(--cardbg);
-  transform:perspective(900px) rotateX(90deg);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.4,0,1,1),opacity .18s ease .08s}
-[data-card=neon] #card.on{transform:none;opacity:1;pointer-events:auto;animation:flipin .8s cubic-bezier(.16,.84,.3,1) both}
-@keyframes flipin{0%{transform:perspective(900px) rotateX(810deg);opacity:0}12%{opacity:1}100%{transform:perspective(900px) rotateX(0)}}
-/* 카드가 열린 채 다른 커밋을 고르면: 같은 축으로 가볍게 한 번 튕긴다(이름이 다른 같은 동작 둘을 번갈아 써서 매번 다시 시작) */
-@keyframes bumpA{0%{transform:perspective(900px) rotateX(0)}30%{transform:perspective(900px) rotateX(-16deg)}58%{transform:perspective(900px) rotateX(7deg)}80%{transform:perspective(900px) rotateX(-2deg)}100%{transform:perspective(900px) rotateX(0)}}
-@keyframes bumpB{0%{transform:perspective(900px) rotateX(0)}30%{transform:perspective(900px) rotateX(-16deg)}58%{transform:perspective(900px) rotateX(7deg)}80%{transform:perspective(900px) rotateX(-2deg)}100%{transform:perspective(900px) rotateX(0)}}
-[data-card=neon] #card.on.ba{animation:bumpA .5s cubic-bezier(.3,.7,.4,1) both}[data-card=neon] #card.on.bb{animation:bumpB .5s cubic-bezier(.3,.7,.4,1) both}
+  transform:perspective(900px) rotateX(90deg);opacity:0;pointer-events:none;transition:none}
+[data-card=neon] #card.on{transform:none;opacity:1;pointer-events:auto}
 [data-card=neon] #card .tg{height:22px;align-items:center;gap:6px;padding:0 10px 0 8px;border-radius:999px;background:var(--cardink);color:var(--cardbg)}
 [data-card=neon] #card .tg b{border:0;padding:0;color:inherit}
 [data-card=neon] #card .tg i{width:6px;height:6px;border-radius:50%;background:var(--cardbg);box-shadow:none}
@@ -87,7 +82,7 @@ button{-webkit-tap-highlight-color:transparent}
 [data-compass=arrows] #cmp .hd2{stroke-width:1.6;fill:none;stroke-linecap:butt;stroke-linejoin:miter;opacity:0;animation:show .12s ease forwards;animation-delay:var(--d,0ms)}
 [data-compass=arrows] #cmp .tk{fill:var(--dim)}[data-compass=arrows] #cmp .bd{fill:var(--cardbg);opacity:0;animation:show .14s ease forwards;animation-delay:var(--d,0ms)}
 @keyframes draw{to{stroke-dashoffset:0}}@keyframes show{to{opacity:1}}
-@media (prefers-reduced-motion:reduce){[data-compass=arrows] #cmp .bd{animation:none;opacity:1}[data-card=neon] #card.on,[data-card=neon] #card.on.ba,[data-card=neon] #card.on.bb{animation:none}[data-compass=arrows] #cmp .ar{animation:none;stroke-dashoffset:0}[data-compass=arrows] #cmp .hd2{animation:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){[data-compass=arrows] #cmp .bd{animation:none;opacity:1}[data-compass=arrows] #cmp .ar{animation:none;stroke-dashoffset:0}[data-compass=arrows] #cmp .hd2{animation:none;opacity:1}}
 #card{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:430px;margin-left:auto;max-height:46vh;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1.5px solid var(--lime);padding:12px 14px;transform:translateY(calc(100% + 40px));transition:transform .5s cubic-bezier(.32,.72,0,1)}
 #card.on{transform:none}
 .hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:12px/1.4 var(--mono);color:var(--dim)}
@@ -534,8 +529,21 @@ function arrowsCompass(n,d0,D,dr){let h='';const cs=getComputedStyle(document.do
 function pin(){const r=card.getBoundingClientRect();document.documentElement.style.setProperty('--ch',card.offsetHeight+'px');document.documentElement.style.setProperty('--cl',Math.round(r.left)+'px')}
 
 const card=$('card');
-function select(n){const was=card.classList.contains('on');sel=n;if(!n){compass(null);card.classList.remove('on','ba','bb');return}
-  if(was){const a=card.classList.contains('ba');card.classList.toggle('ba',!a);card.classList.toggle('bb',a)}
+/* neon 카드 움직임: 세 가지뿐이고 한 번에 하나만 돈다.
+   open = 닫혀 있다가 열릴 때: 가로 중앙선 축으로 빠르게 두 바퀴 넘게 돌다가 튕김 없이 감속해 멈춘다.
+   bump = 열린 채 다른 커밋을 고를 때: 같은 축으로 가볍게 한 번 튕긴다.
+   close = 닫을 때: 빠르게 눕는다. 움직임 줄이기면 동작 없이 정지 상태만 바뀐다 */
+let cardAnim=null;
+function cardMotion(kind){if(STY.card!=='neon'||RM||!card.animate)return;if(cardAnim){cardAnim.cancel();cardAnim=null}
+  const R=d=>'perspective(900px) rotateX('+d+'deg)';
+  const K={open:[{transform:R(810),opacity:0},{opacity:1,offset:.12},{transform:R(0),opacity:1}],
+    bump:[{transform:R(0)},{transform:R(-16),offset:.3},{transform:R(7),offset:.58},{transform:R(-2),offset:.8},{transform:R(0)}],
+    close:[{transform:R(0),opacity:1},{transform:R(90),opacity:0}]}[kind];
+  const [ms,ez]={open:[800,'cubic-bezier(.16,.84,.3,1)'],bump:[500,'cubic-bezier(.3,.7,.4,1)'],close:[240,'cubic-bezier(.4,0,1,1)']}[kind];
+  const a=card.animate(K,{duration:ms,easing:ez});cardAnim=a;a.onfinish=a.oncancel=()=>{if(cardAnim===a)cardAnim=null}}
+function select(n){const was=card.classList.contains('on'),before=sel;sel=n;
+  if(!n){compass(null);if(was){card.classList.remove('on');cardMotion('close')}return}
+  if(!was)queueMicrotask(()=>cardMotion('open'));else if(n!==before)cardMotion('bump');
   const c=n.c,prev=C.slice(0,n.i).reverse().find(p=>p.size!=null),ds=prev&&c.size!=null?c.size-prev.size:0;
   card.innerHTML=`<div class="hd"><span class="tg k-${c.kind}${c.tag?' v':''}"><i></i><b>${esc(c.tag||c.h)}</b></span><span class="kd">${KIND[c.kind]}</span><span>${when(c.date)}</span>${c.tag?`<span>${esc(c.h)}</span>`:''}${LANES.length>1&&LANES[n.ln]&&LANES[n.ln].name?`<span class="br" style="color:${laneColor(n.ln)}">${esc(LANES[n.ln].name)}</span>`:''}${(c.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}${c.recon?'<span title="원본이 남아 있지 않아 이후 수정을 되돌려 재구성하고 당시 테스트로 검증한 버전">재구성</span>':''}</div>
     <h3>${esc(c.title)}</h3>${c.note?`<p>${esc(c.note)}</p>`:''}${c.bullets.length?`<ul>${c.bullets.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
