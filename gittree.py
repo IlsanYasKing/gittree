@@ -32,6 +32,7 @@ DEFAULTS = {
 
 
 GIT_CFG = ['-c', 'core.quotePath=false', '-c', 'color.ui=never']   # 한글·공백 경로를 그대로 받는다
+TRAILER = re.compile(r'^[A-Za-z][A-Za-z0-9-]*: \S')
 DIFF_OPTS = ['--diff-merges=first-parent', '--no-renames', '--no-textconv', '--no-ext-diff']   # 병합 커밋은 첫 부모 기준
 
 
@@ -149,7 +150,9 @@ def collect(root, cfg):
                 del state[p0]
         else:
             st = {}
-        lines = [l for l in body.splitlines() if not l.startswith(('Co-Authored-By', 'Claude-Session'))]
+        lines = body.splitlines()
+        while lines and (not lines[-1].strip() or TRAILER.match(lines[-1])):   # 끝의 git 트레일러(Co-Authored-By: 등)는 카드에 넣지 않는다
+            lines.pop()
         bullets, para = [], []
         for l in lines:
             s = l.strip()

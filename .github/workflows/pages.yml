@@ -81,3 +81,7 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
+      - name: 요약
+        env:
+          URL: ${{ steps.deploy.outputs.page_url }}
+        run: printf '### gittree\n[커밋 트리 열기](%s)\n' "$URL" >> "$GITHUB_STEP_SUMMARY"
