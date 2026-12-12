@@ -22,7 +22,7 @@ button{-webkit-tap-highlight-color:transparent}
   background:radial-gradient(120% 90% at 30% 18%,rgba(255,255,255,.22),rgba(255,255,255,.04) 55%,rgba(255,255,255,.09));
   -webkit-backdrop-filter:blur(9px) saturate(1.9) brightness(1.15);backdrop-filter:blur(9px) saturate(1.9) brightness(1.15);
   box-shadow:inset 0 1px 1px rgba(255,255,255,.55),inset 0 -1.5px 2px rgba(255,255,255,.12),inset 0 0 0 .6px rgba(255,255,255,.28),0 6px 20px rgba(0,0,0,.55);
-  transition:opacity .32s ease,transform .45s cubic-bezier(.2,1.4,.4,1);opacity:0;transform:scale(.6);pointer-events:none}
+  transition:opacity .32s ease,transform .45s cubic-bezier(.32,.72,0,1);opacity:0;transform:scale(.6);pointer-events:none}
 #fit.on{opacity:1;transform:none;pointer-events:auto}
 #fit:active{transform:scale(.92)}
 #fit::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 8px var(--glow)}
@@ -37,15 +37,16 @@ button{-webkit-tap-highlight-color:transparent}
 #lanes button[aria-pressed=true]{color:var(--ink);border-color:var(--c)}
 #lanes button:focus-visible{outline:1.5px solid var(--lime);outline-offset:2px}
 /* 방향 나침반: 평소엔 없다. 카드가 열리면 카드 왼쪽 위 모서리에 붙어 나타나 그 커밋의 방향을 풀어 보여 준다.
-   카드가 먼저 올라오고(0.28초), 나침반이 0.09초 늦게 떠오른 뒤, 영역별 막대가 비중 큰 순서로 자라고 결과 방향 점이 가운데에서 제자리로 나간다 */
+   모션은 튕김 없이 감속만(iOS 시트 곡선 cubic-bezier(.32,.72,0,1)). 카드가 먼저 올라오고(0.5초), 나침반이 0.1초 늦게 떠오른 뒤, 영역별 막대가 비중 큰 순서로 자라고 결과 방향 점이 가운데에서 제자리로 나간다 */
 #cmp{position:fixed;z-index:3;left:var(--cl,12px);bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--ch,0px) + 8px);width:124px;height:124px;pointer-events:none;overflow:visible;
   opacity:0;transform:translateY(calc(var(--ch,0px) + 52px)) scale(.9);transform-origin:20% 100%;visibility:hidden;
-  transition:opacity .16s ease,transform .26s cubic-bezier(.4,0,1,1),visibility 0s linear .26s}
-#cmp.on{opacity:1;transform:none;visibility:visible;transition:opacity .26s ease .09s,transform .46s cubic-bezier(.2,.9,.25,1.06) .03s,visibility 0s}
-#cmp .bd{fill:var(--panel);fill-opacity:.82;stroke:var(--line);stroke-width:1}
+  transition:opacity .2s ease,transform .3s cubic-bezier(.4,0,1,1),visibility 0s linear .3s}
+#cmp.on{opacity:1;transform:none;visibility:visible;transition:opacity .3s ease .1s,transform .5s cubic-bezier(.32,.72,0,1) .04s,visibility 0s}
+/* 바탕: 테두리 없는 원판 대신 가장자리로 갈수록 사라지는 바탕색 번짐(뒤의 선 위에서도 글자가 읽히게) */
+#cmp{background:radial-gradient(closest-side,color-mix(in srgb,var(--panel) 78%,transparent) 55%,color-mix(in srgb,var(--panel) 40%,transparent) 80%,transparent);border-radius:50%}
 #cmp text{transition:fill .3s ease var(--d,0ms)}
-#cmp .ray{animation:grow .42s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms)}
-#cmp .res{animation:go .5s cubic-bezier(.2,.9,.25,1.15) both;animation-delay:var(--d,0ms)}
+#cmp .ray{animation:grow .45s cubic-bezier(.32,.72,0,1) both;animation-delay:var(--d,0ms)}
+#cmp .res{animation:go .5s cubic-bezier(.32,.72,0,1) both;animation-delay:var(--d,0ms)}
 #cmp .ctr{animation:fade .3s ease both;animation-delay:var(--d,0ms)}
 @keyframes grow{from{transform:scale(0)}}
 @keyframes go{from{transform:translate(0,0) scale(.3);opacity:0}}
@@ -55,7 +56,7 @@ button{-webkit-tap-highlight-color:transparent}
 #cmp .ray{stroke:var(--lime);stroke-width:2;stroke-linecap:square}
 #cmp .res{stroke:var(--lime);stroke-width:1.5;fill:none}
 #cmp text.on{fill:var(--ink)}
-#card{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:430px;margin-left:auto;max-height:46vh;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1.5px solid var(--lime);padding:12px 14px;transform:translateY(calc(100% + 40px));transition:transform .28s cubic-bezier(.2,.9,.3,1.25)}
+#card{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:430px;margin-left:auto;max-height:46vh;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1.5px solid var(--lime);padding:12px 14px;transform:translateY(calc(100% + 40px));transition:transform .5s cubic-bezier(.32,.72,0,1)}
 #card.on{transform:none}
 .hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:12px/1.4 var(--mono);color:var(--dim)}
 .tg{display:inline-flex;height:21px;font:700 12px/1 var(--mono);color:var(--ink)}
@@ -184,11 +185,24 @@ const laneColor=l=>l?LC[LCOL.get(l)??((l-1)%LC.length)]:(TC.dim||TC.doc);
 const tip=new Map();N.forEach(n=>tip.set(n.ln,n));   /* 브랜치마다 마지막 커밋: 이름표를 단다 */
 E.forEach(e=>{const a=N[e.a],b=N[e.b];e.rest=Math.hypot(b.ax-a.ax,b.ay-a.ay)});
 const last=N[N.length-1];
-/* 깊이감: 커밋 순서(시간)가 오래될수록 뒤로 물러난 것처럼 흐려진다. 실제 3차원 배치가 아니라 불투명도만 바꾼다.
-   dep = 0(가장 최근) ~ 1(가장 오래됨). 불투명도 = 1 − 0.62·dep, 버전 라벨은 읽히도록 0.5 아래로 내려가지 않는다.
-   고른 커밋과 그 이웃, 브랜치 고르기에서 고른 브랜치는 깊이와 상관없이 앞으로 나온다. '대비 높이기'를 켠 기기에서는 끈다 */
-const DEPTH=!matchMedia('(prefers-contrast:more)').matches;
-N.forEach(n=>{n.dep=N.length>1?1-n.i/(N.length-1):0;n.fog=DEPTH?Math.max(n.tagged?.5:0,1-.62*n.dep):1;n.al=n.fog});
+N.forEach(n=>{n.al=1});
+/* 겹침 깊이: 선 두 개가 엇갈리는 자리에서만, 오래된 선(자식 커밋이 더 이른 쪽)이 뒤로 물러나 교차점 둘레가 흐려진다.
+   선의 나머지 부분, 노드, 라벨은 그대로다. 앞뒤 순서 = 고른 커밋에 닿는 선 > 버전 계보 실선 > 고른 브랜치 > 최근 커밋.
+   흐림 반지름은 화면 11px, 교차점 한가운데 불투명도 0.15. 커밋이 300개를 넘으면 교차 계산을 0.25초마다 한다.
+   '대비 높이기'를 켠 기기에서는 끈다 */
+const DEPTH=!matchMedia('(prefers-contrast:more)').matches;let xT=-1e9;
+function segX(p,q,r,s){const d=(q[0]-p[0])*(s[1]-r[1])-(q[1]-p[1])*(s[0]-r[0]);if(Math.abs(d)<1e-9)return null;
+  const u=((r[0]-p[0])*(s[1]-r[1])-(r[1]-p[1])*(s[0]-r[0]))/d,v=((r[0]-p[0])*(q[1]-p[1])-(r[1]-p[1])*(q[0]-p[0]))/d;
+  return u>.02&&u<.98&&v>.02&&v<.98?[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u]:null}
+function crossings(t,segs){if(!DEPTH){E.forEach(e=>e.gaps=null);return}if(N.length>300&&t-xT<250)return;xT=t;
+  E.forEach(e=>e.gaps=null);const L=segs.length;
+  for(let i=0;i<L;i++){const A=segs[i];for(let j=i+1;j<L;j++){const B=segs[j];
+    if(A.x1<B.x0||B.x1<A.x0||A.y1<B.y0||B.y1<A.y0)continue;if(A.n0===B.n0||A.n0===B.n1||A.n1===B.n0||A.n1===B.n1)continue;
+    const lo=A.pr<B.pr?A:B;if(!lo.e)continue;
+    for(let a=1;a<A.pts.length;a++)for(let b=1;b<B.pts.length;b++){const x=segX(A.pts[a-1],A.pts[a],B.pts[b-1],B.pts[b]);if(x)(lo.e.gaps||(lo.e.gaps=[])).push(x)}}}}
+function seg(e,pts,pr,n0,n1){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of pts){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}return{e,pts,pr,n0,n1,x0,y0,x1,y1}}
+/* 교차점에서 떨어진 거리에 따른 불투명도 배율 */
+function gapA(e,x,y,px){if(!e.gaps)return 1;const R=11*px;let m=1;for(const g of e.gaps){const d=Math.hypot(x-g[0],y-g[1]);if(d<R){const k=d/R,f=.15+.85*k*k*(3-2*k);if(f<m)m=f}}return m}
 
 const cv=$('cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
 const FONT='700 11px '+getComputedStyle(document.documentElement).getPropertyValue('--mono'),LFONT='400 10px '+getComputedStyle(document.documentElement).getPropertyValue('--mono');
@@ -231,15 +245,15 @@ function flow(e,a,b,t,px,solid,wmul){const d=Math.hypot(b.x-a.x,b.y-a.y);if(d<1)
   const P=[a.x,a.y,a.x+ta[0]*k,a.y+ta[1]*k,b.x-tb[0]*k2,b.y-tb[1]*k2,b.x,b.y],S=28,pts=[],cum=[0];
   for(let j=0;j<=S;j++){const u=j/S,v=1-u,w0=v*v*v,w1=3*v*v*u,w2=3*v*u*u,w3=u*u*u;pts.push([w0*P[0]+w1*P[2]+w2*P[4]+w3*P[6],w0*P[1]+w1*P[3]+w2*P[5]+w3*P[7]]);
     if(j)cum.push(cum[j-1]+Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]))}
-  const L=cum[S],thin=.35,wid=u=>e.git===2?1-(1-thin)*u*u:thin+(1-thin)*Math.sqrt(u);
+  e.poly=pts;const L=cum[S],thin=.35,ba=ctx.globalAlpha,wid=u=>e.git===2?1-(1-thin)*u*u:thin+(1-thin)*Math.sqrt(u);
   const at=s0=>{let j=1;while(j<S&&cum[j]<s0)j++;const f=(s0-cum[j-1])/((cum[j]-cum[j-1])||1);return[pts[j-1][0]+(pts[j][0]-pts[j-1][0])*f,pts[j-1][1]+(pts[j][1]-pts[j-1][1])*f]};
   /* 흐름: 화면에서 초당 약 4px, 시간 방향(부모 → 자식). 움직임 줄이기면 멈춘다 */
-  if(solid){ctx.setLineDash([]);for(let j=1;j<=S;j++){ctx.lineWidth=1.8*wmul*px*wid((j-.5)/S);ctx.beginPath();ctx.moveTo(pts[j-1][0],pts[j-1][1]);ctx.lineTo(pts[j][0],pts[j][1]);ctx.stroke()}
+  if(solid){ctx.setLineDash([]);for(let j=1;j<=S;j++){ctx.globalAlpha=ba*gapA(e,(pts[j-1][0]+pts[j][0])/2,(pts[j-1][1]+pts[j][1])/2,px);ctx.lineWidth=1.8*wmul*px*wid((j-.5)/S);ctx.beginPath();ctx.moveTo(pts[j-1][0],pts[j-1][1]);ctx.lineTo(pts[j][0],pts[j][1]);ctx.stroke()}
     /* 실선 위에서는 바탕색 작은 틈이 같은 방향으로 흐른다 */
     const gap=16*px,ph=RM?0:(t*.004*px)%gap,fs=ctx.fillStyle;ctx.fillStyle=TC.node;
-    for(let s0=ph;s0<L;s0+=gap){const [x,y]=at(s0),r=.5*wmul*px*wid(s0/L);if(r>.25*px){ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill()}}ctx.fillStyle=fs;return}
+    for(let s0=ph;s0<L;s0+=gap){const [x,y]=at(s0),r=.5*wmul*px*wid(s0/L);if(r>.25*px){ctx.globalAlpha=ba*gapA(e,x,y,px);ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill()}}ctx.fillStyle=fs;ctx.globalAlpha=ba;return}
   const gap=6.5*px,ph=RM?0:(t*.004*px)%gap;
-  for(let s0=ph;s0<L;s0+=gap){const [x,y]=at(s0);ctx.beginPath();ctx.arc(x,y,1.25*wmul*px*wid(s0/L),0,6.2832);ctx.fill()}}
+  for(let s0=ph;s0<L;s0+=gap){const [x,y]=at(s0);ctx.globalAlpha=ba*gapA(e,x,y,px);ctx.beginPath();ctx.arc(x,y,1.25*wmul*px*wid(s0/L),0,6.2832);ctx.fill()}}
 function hatch(x,y,w,h,lw){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.strokeStyle=TC.accent;ctx.lineWidth=lw;
   for(let k=-h;k<w;k+=3.2){ctx.beginPath();ctx.moveTo(x+k,y+h);ctx.lineTo(x+k+h,y);ctx.stroke()}ctx.restore();ctx.strokeRect(x,y,w,h)}
 function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 바뀔 때(선택 등) 0.14초 시간상수로 부드럽게 */
@@ -247,19 +261,29 @@ function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 �
   ctx.setTransform(DPR*cam.s,0,0,DPR*cam.s,DPR*cam.x,DPR*cam.y);const px=1/cam.s;
   const near=sel?new Set([sel.i,...E.filter(e=>e.a===sel.i||e.b===sel.i).flatMap(e=>[e.a,e.b]),...(sel.tagged?(EMPH==='ver'?LIN.filter(l=>l.includes(sel.i)):lineage(sel)).flat():[])]):null;
   /* 브랜치 모드: 전체면 모든 부모 연결이 실선. 브랜치 하나를 고르면(지하철 노선도처럼) 그 브랜치에 닿는 선만 굵은 실선, 나머지는 흐린 점선 */
-  const br=EMPH==='br';
+  const br=EMPH==='br',LN=EMPH==='ver'?LIN:sel&&sel.tagged?lineage(sel):[];
+  /* 겹침 깊이: 이번 프레임 선 모양(곡선은 지난 프레임에 그린 점들)으로 교차점을 찾는다 */
+  const mineE=e=>{const a=N[e.a],b=N[e.b];return FOCUS==null||a.ln===FOCUS&&(b.ln===FOCUS||e.git===2)||b.ln===FOCUS};
+  crossings(t,E.map(e=>{const a=N[e.a],b=N[e.b],foc=sel&&(e.a===sel.i||e.b===sel.i);
+      return seg(e,(e.git===2||e.fork)&&e.poly?e.poly:[[a.x,a.y],[b.x,b.y]],foc?4e9:br&&FOCUS!=null&&mineE(e)?2e9:e.b,e.a,e.b)})
+    .concat(EMPH==='ver'||sel?LN.map(([p,i])=>seg(null,[[N[p].x,N[p].y],[N[i].x,N[i].y]],3e9,p,i)):[]));
   E.forEach(e=>{const a=N[e.a],b=N[e.b];const mine=FOCUS==null||a.ln===FOCUS&&(b.ln===FOCUS||e.git===2)||b.ln===FOCUS;
     const solid=br&&mine,lit=(!sel||e.a===sel.i||e.b===sel.i)&&(!br||mine),foc=sel&&(e.a===sel.i||e.b===sel.i);
-    const ta=(lit?1:.22)*(foc||br&&FOCUS!=null&&mine?1:Math.min(a.fog,b.fog)*.5+b.fog*.5);e.al=e.al==null?ta:e.al+(ta-e.al)*ease;ctx.globalAlpha=e.al;
+    const ta=lit?1:.22;e.al=e.al==null?ta:e.al+(ta-e.al)*ease;ctx.globalAlpha=e.al;
     const col=laneColor(e.git===2?a.ln:b.ln),wmul=br&&FOCUS!=null&&mine?1.6:1;ctx.strokeStyle=col;ctx.fillStyle=col;
     if(e.git===2||e.fork)return flow(e,a,b,t,px,solid,wmul);
-    ctx.lineWidth=(solid?1.2:1)*wmul*px;ctx.setLineDash(solid?[]:[3*px,4*px]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()});
+    ctx.lineWidth=(solid?1.2:1)*wmul*px;
+    if(!e.gaps){ctx.setLineDash(solid?[]:[3*px,4*px]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();return}
+    /* 교차점이 있는 곧은 선: 대시(실선이면 3px 토막)마다 불투명도를 따로 준다 */
+    ctx.setLineDash([]);const d=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/d,uy=(b.y-a.y)/d,on=3*px,st=solid?3*px:7*px;
+    for(let s0=0;s0<d;s0+=st){const s1=Math.min(d,s0+(solid?st:on)),m=(s0+s1)/2;ctx.globalAlpha=e.al*gapA(e,a.x+ux*m,a.y+uy*m,px);
+      ctx.beginPath();ctx.moveTo(a.x+ux*s0,a.y+uy*s0);ctx.lineTo(a.x+ux*s1,a.y+uy*s1);ctx.stroke()}});
   ctx.setLineDash([]);ctx.strokeStyle=TC.accent;ctx.lineWidth=1.6*px;
-  (EMPH==='ver'?LIN:sel&&sel.tagged?lineage(sel):[]).forEach(([p,i])=>{ctx.globalAlpha=(!sel||sel.i===p||sel.i===i||EMPH!=='ver'?1:.25)*(near&&near.has(i)?1:N[i].fog);
+  LN.forEach(([p,i])=>{ctx.globalAlpha=!sel||sel.i===p||sel.i===i||EMPH!=='ver'?1:.25;
     ctx.beginPath();ctx.moveTo(N[p].x,N[p].y);ctx.lineTo(N[i].x,N[i].y);ctx.stroke()});ctx.globalAlpha=1;
   ctx.setLineDash([]);ctx.font=FONT;ctx.textBaseline='middle';
   const dimN=n=>(near&&!near.has(n.i))||(EMPH==='br'&&FOCUS!=null&&n.ln!==FOCUS);
-  N.forEach(n=>{const ta=dimN(n)?.3*n.fog:near||br&&FOCUS!=null?1:n.fog;   /* 고른 커밋 주변, 고른 브랜치는 앞으로 */n.al+=(ta-n.al)*ease;ctx.globalAlpha=n.al;const x=n.x-n.bw/2,y=n.y-n.h/2;
+  N.forEach(n=>{const ta=dimN(n)?.3:1;n.al+=(ta-n.al)*ease;ctx.globalAlpha=n.al;const x=n.x-n.bw/2,y=n.y-n.h/2;
     if(!n.tagged){ctx.fillStyle=TC.node;ctx.fillRect(x,y,n.bw,n.h);ctx.strokeStyle=n===sel?TC.accent:laneColor(n.ln);ctx.lineWidth=1.5;ctx.strokeRect(x+.75,y+.75,n.bw-1.5,n.h-1.5);return}
     const on=n===sel;ctx.fillStyle=on?TC.accent:TC.node;ctx.fillRect(x+n.bw,y,n.tw,n.h);
     ctx.strokeStyle=TC.accent;ctx.lineWidth=1.8;ctx.strokeRect(x+n.bw-.9,y+.9,n.tw,n.h-1.8);
@@ -338,7 +362,7 @@ function frame(t){const dt=Math.min(64,lastT?t-lastT:16);lastT=t;
 const cmp=$('cmp'),NS='http://www.w3.org/2000/svg';
 const short=a=>esc(a.endsWith('/·')?a.split('/').slice(-2).join('/'):a.split('/').pop());
 function compass(n,d0){if(!n){cmp.classList.remove('on');return}d0=d0||0;
-  let h=`<circle class="bd" r="61"/>`;const order=n.w.map((x,k)=>[x,k]).filter(a=>a[0]).sort((a,b)=>b[0]-a[0]).map(a=>a[1]);
+  let h='';const order=n.w.map((x,k)=>[x,k]).filter(a=>a[0]).sort((a,b)=>b[0]-a[0]).map(a=>a[1]);
   const D=k=>d0+80+order.indexOf(k)*45;   /* 막대는 비중 큰 영역부터 45ms 간격으로 자란다 */
   U.forEach((u,k)=>{h+=`<line class="ax" x1="0" y1="0" x2="${u[0]*40}" y2="${u[1]*40}"/><text x="${u[0]*52}" y="${u[1]*52}"${n.w[k]?` class="on" style="--d:${D(k)}ms"`:''}>${short(AREA[k])}</text>`});
   const dr=d0+80+Math.max(0,order.length-1)*45+180;
