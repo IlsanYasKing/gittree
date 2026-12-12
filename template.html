@@ -65,9 +65,15 @@ button{-webkit-tap-highlight-color:transparent}
 [data-card=neon] #card{border:0;border-radius:22px;padding:14px 18px 12px;background:var(--cardbg);color:var(--cardink);box-shadow:var(--cardglow,none);
   --lime:var(--cardink);--ink:var(--cardink);--dim:var(--carddim);--faint:var(--carddim);--doc:var(--carddim);--del:var(--cardink);--line:var(--cardline);--line2:var(--cardline);--panel:var(--cardbg);
   transform:perspective(900px) rotateX(90deg);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.4,0,1,1),opacity .18s ease .08s}
-[data-card=neon] #card.on{transform:none;opacity:1;pointer-events:auto;animation:flipin .64s cubic-bezier(.22,.9,.32,1) both}
-@keyframes flipin{0%{transform:perspective(900px) rotateX(90deg);opacity:0}35%{opacity:1}60%{transform:perspective(900px) rotateX(-13deg)}82%{transform:perspective(900px) rotateX(4deg)}100%{transform:perspective(900px) rotateX(0)}}
-[data-card=neon] #card .tg b{border-color:var(--cardink)}[data-card=neon] #card .del{opacity:.7}
+[data-card=neon] #card.on{transform:none;opacity:1;pointer-events:auto;animation:flipin .78s cubic-bezier(.25,.8,.35,1) both}
+@keyframes flipin{0%{transform:perspective(900px) rotateX(90deg);opacity:0}30%{opacity:1}50%{transform:perspective(900px) rotateX(-24deg)}68%{transform:perspective(900px) rotateX(11deg)}84%{transform:perspective(900px) rotateX(-4deg)}100%{transform:perspective(900px) rotateX(0)}}
+[data-card=neon] #card .tg{height:22px;align-items:center;gap:6px;padding:0 10px 0 8px;border-radius:999px;background:var(--cardink);color:var(--cardbg)}
+[data-card=neon] #card .tg b{border:0;padding:0;color:inherit}
+[data-card=neon] #card .tg i{width:6px;height:6px;border-radius:50%;background:var(--cardbg);box-shadow:none}
+[data-card=neon] #card .tg.v i{width:11px;height:6px;transform:rotate(-32deg)}
+[data-card=neon] #card .tg.k-patch i{opacity:.65}
+[data-card=neon] #card .tg.k-docs,[data-card=neon] #card .tg.k-other{background:none;color:var(--cardink);box-shadow:inset 0 0 0 1.5px var(--cardink)}
+[data-card=neon] #card .tg.k-docs i,[data-card=neon] #card .tg.k-other i{background:none;box-shadow:inset 0 0 0 1.3px var(--cardink)}[data-card=neon] #card .del{opacity:.7}
 [data-card=neon] #card .fx{color:var(--cardink)}[data-card=neon] #card .br{color:var(--cardink)!important;font-weight:700}
 /* compass: arrows = 판 없이 카드 바깥 왼쪽 위에 뜨는 화살표. 영역별 곧은 화살표(길이 = 비중)가 큰 순서로 그려지고, 결과 방향은 휘어 들어가는 굵은 화살표 */
 [data-compass=arrows] #cmp{background:none;border:0;bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--ch,0px) + 6px);transform:none;transition:opacity .2s ease,visibility 0s linear .2s}
@@ -155,7 +161,7 @@ if(THEME0.modes&&!MODEQ&&DARKQ.addEventListener)DARKQ.addEventListener('change',
    edge: dash = 점선 | beads = 흐르는 구슬 사슬. lineage: line = 직선 | arrow = 곡선 화살표.
    fork: curve = 굵기가 변하는 곡선 | arrow = 가는 곡선 화살표. node: block = 블록·테두리 라벨 | dot = 점·원반.
    label: box = 테두리 상자 | dotmatrix = 점 글자 */
-const STY=Object.assign({edge:'dash',lineage:'line',fork:'curve',node:'block',label:'box',card:'box',compass:'tab'},THEME.style||{});
+const STY=Object.assign({edge:'dash',lineage:'line',fork:'curve',node:'block',label:'box',card:'box',compass:'tab',physics:'soft'},THEME.style||{});
 /* 개발용 밝음·어두움 전환(생성기 --dev): 주소의 #mode를 바꿔 다시 연다 */
 if(DATA.meta&&DATA.meta.dev&&THEME0.modes){const d=document.getElementById('devmode'),cur=MODEQ||(DARKQ.matches?'dark':'light');d.hidden=false;
   d.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===cur);b.onclick=()=>{location.hash='mode='+b.dataset.v;location.reload()}})}
@@ -267,8 +273,20 @@ const toW=(x,y)=>[(x-cam.x)/cam.s,(y-cam.y)/cam.s];
 
 /* 물리: 제자리(앵커) 스프링 + 간선 스프링 + 라벨끼리 밀어내기 */
 const KA=.002,KE=.0045,DAMP=.875,REP=.02,TICK=1000/60;let t0=performance.now(),drag=null,sel=null;
+/* physics: tense = 강한 텐션. 끄는 점은 손가락을 끝까지 따라가지 못하고(TL만큼에서 포화), 당길수록 그 점과 이어진 점·선이 떨린다.
+   다른 점들은 당기는 쪽의 반대 방향으로 사방으로 조금 물러난다(가까울수록 많이). 놓으면 단단한 스프링으로 빠르게 몇 번 출렁이고 금방 멈춘다
+   (제자리 스프링 주기 약 0.43초, 감쇠비 약 0.36). 움직임 줄이기면 떨림은 없다 */
+const TENSE=STY.physics==='tense',TL=70;let TENS=0,TDIR=[0,0];
+function tense(t){if(!drag){TENS*=.8;return}const n=drag.n,tx=drag.tx??n.x,ty=drag.ty??n.y,Dx=tx-n.ax,Dy=ty-n.ay,m=Math.hypot(Dx,Dy)||1e-3,th=Math.tanh(m/TL);
+  TENS=th;TDIR=[Dx/m,Dy/m];const gx=n.ax+Dx/m*TL*th,gy=n.ay+Dy/m*TL*th,j=RM?0:2.4*th*th;
+  n.x+=(gx-n.x)*.35+(Math.random()-.5)*j;n.y+=(gy-n.y)*.35+(Math.random()-.5)*j;n.vx=n.vy=0;
+  /* 물러나기: 당기는 방향 앞쪽 한 점(끄는 점 + 방향 × 110)에서 멀어지는 쪽으로 */
+  const fx=n.ax+TDIR[0]*110,fy=n.ay+TDIR[1]*110;
+  N.forEach(o=>{if(o===n)return;const d=Math.hypot(o.ax-n.ax,o.ay-n.ay),k=th*16*Math.exp(-d/120);if(k<.05)return;let rx=o.ax-fx,ry=o.ay-fy;const rm=Math.hypot(rx,ry)||1;
+    o.fx+=(o.ax+rx/rm*k-o.x)*.06;o.fy+=(o.ay+ry/rm*k-o.y)*.06});
+  if(j)E.forEach(e=>{if(e.a===n.i||e.b===n.i){const o=N[e.a===n.i?e.b:e.a];o.x+=(Math.random()-.5)*j*.6;o.y+=(Math.random()-.5)*j*.6}})}
 function step(t){
-  N.forEach(n=>{n.fx=(n.ax-n.x)*KA;n.fy=(n.ay-n.y)*KA;if(!RM){n.fx+=Math.sin(t*.0009+n.i*1.7)*.012;n.fy+=Math.cos(t*.0011+n.i*2.3)*.012}});
+  const ka=TENSE?.06:KA;N.forEach(n=>{n.fx=(n.ax-n.x)*ka;n.fy=(n.ay-n.y)*ka;if(!RM){n.fx+=Math.sin(t*.0009+n.i*1.7)*.012;n.fy+=Math.cos(t*.0011+n.i*2.3)*.012}});
   E.forEach(e=>{const a=N[e.a],b=N[e.b];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;const f=(d-e.rest)*KE/d;a.fx+=dx*f;a.fy+=dy*f;b.fx-=dx*f;b.fy-=dy*f});
   /* 라벨끼리 밀어내기: 겹칠 수 있는 이웃만 본다. 칸 크기 = 가장 큰 반지름의 2배, 자기 칸과 주변 8칸 */
   const G=new Map();N.forEach(n=>{n.cx=n.x-n.bw/2+n.wd/2;n.r=Math.max(n.wd,n.h)/2+5;const key=Math.floor(n.cx/CELL)*65536+Math.floor(n.y/CELL);
@@ -277,7 +295,7 @@ function step(t){
     for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const l=G.get((gx+ox)*65536+gy+oy);if(!l)continue;
       for(const b of l){if(b.i<=a.i)continue;let dx=b.cx-a.cx,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,o=a.r+b.r-d;
         if(o>0){const f=o*REP/d;a.fx-=dx*f;a.fy-=dy*f;b.fx+=dx*f;b.fy+=dy*f}}}});
-  N.forEach(n=>{if(drag&&drag.n===n){n.vx=n.vy=0;return}n.vx=(n.vx+n.fx)*DAMP;n.vy=(n.vy+n.fy)*DAMP;n.x+=n.vx;n.y+=n.vy})}
+  if(TENSE)tense(t);const dmp=TENSE?.84:DAMP;N.forEach(n=>{if(drag&&drag.n===n){n.vx=n.vy=0;return}n.vx=(n.vx+n.fx)*dmp;n.vy=(n.vy+n.fy)*dmp;n.x+=n.vx;n.y+=n.vy})}
 
 /* 갈라짐·병합: 줄기의 흐름을 이어받는 3차 곡선.
    갈라짐 = 부모가 걸어온 방향으로 나와서 자식의 걸음 방향으로 들어간다. 가늘게 시작해 굵어진다(뻗어 나옴).
@@ -486,24 +504,21 @@ function compass(n,d0){if(!n){cmp.classList.remove('on');return}d0=d0||0;
   if(STY.compass==='arrows')h=arrowsCompass(n,d0,D,dr);
   cmp.innerHTML=h;cmp.classList.add('on')}
 /* 화살표 나침반: 끝은 평평하고 머리는 뾰족한 V(계보 화살표와 같은 모양). 영역 끝에는 작은 점과 이름 */
-function arrowsCompass(n,d0,D,dr){let h='';const head=(x,y,ang,len,cls,d,col)=>{const a1=ang-.45,a2=ang+.45;
-    return `<path class="hd2 ${cls}" style="--d:${d}ms;stroke:${col}" d="M${(x-len*Math.cos(a1)).toFixed(1)} ${(y-len*Math.sin(a1)).toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}L${(x-len*Math.cos(a2)).toFixed(1)} ${(y-len*Math.sin(a2)).toFixed(1)}"/>`};
-  U.forEach((u,k)=>{h+=`<circle class="tk" cx="${(u[0]*40).toFixed(1)}" cy="${(u[1]*40).toFixed(1)}" r="1.2"/><text x="${u[0]*53}" y="${u[1]*53}"${n.w[k]?` class="on" style="--d:${D(k)}ms"`:''}>${short(AREA[k])}</text>`});
+function arrowsCompass(n,d0,D,dr){let h='';const cs=getComputedStyle(document.documentElement),lc=cs.getPropertyValue('--lineage').trim()||TC.ink;
+  /* 결과 방향 하나만: 가운데 옆에서 출발해 한 번 휘어 결과 쪽 끝으로 들어가는 화살표(끝은 평평, 머리는 뾰족한 V). 영역 이름은 흐리게, 바뀐 영역만 진하게 */
+  U.forEach((u,k)=>{h+=`<text x="${u[0]*50}" y="${u[1]*50}"${n.w[k]?` class="on" style="--d:${D(k)}ms"`:''}>${short(AREA[k])}</text>`});
   if(!n.tot)return h+`<circle class="tk" r="2"/>`;
-  const mx=Math.max(...n.w),cs=getComputedStyle(document.documentElement),cb=cs.getPropertyValue('--cardbg').trim()||TC.accent,lc=cs.getPropertyValue('--lineage').trim()||TC.ink;
-  U.forEach((u,k)=>{if(!n.w[k])return;const r=8+30*Math.sqrt(n.w[k]/mx),x=u[0]*r,y=u[1]*r;
-    h+=`<path class="ar" pathLength="1" style="--d:${D(k)}ms" d="M${(u[0]*3).toFixed(1)} ${(u[1]*3).toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}"/>`+head(x,y,Math.atan2(u[1],u[0]),5,'',D(k)+300,cb)});
   if(n.spread<.35)return h+`<text class="on ctr" style="--d:${dr}ms" x="0" y="0">분산</text>`;
-  /* 결과: 가운데 옆에서 출발해 한 번 휘어 결과 방향 끝(반지름 44)으로 들어간다 */
-  const a=Math.atan2(n.uy,n.ux),ex=Math.cos(a)*44,ey=Math.sin(a)*44,sx=Math.cos(a+1.9)*12,sy=Math.sin(a+1.9)*12,cx=Math.cos(a+.9)*40,cy=Math.sin(a+.9)*40;
-  return h+`<path class="ar rs" pathLength="1" style="--d:${dr}ms" d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}"/>`+head(ex,ey,Math.atan2(ey-cy,ex-cx),8,'rs',dr+380,lc)}
+  const a=Math.atan2(n.uy,n.ux),ex=Math.cos(a)*36,ey=Math.sin(a)*36,sx=Math.cos(a+2.3)*10,sy=Math.sin(a+2.3)*10,cx=Math.cos(a+1)*34,cy=Math.sin(a+1)*34,
+    an=Math.atan2(ey-cy,ex-cx),hl=9,P=(x,y)=>x.toFixed(1)+' '+y.toFixed(1);
+  return h+`<path class="ar rs" pathLength="1" style="--d:${d0+120}ms" d="M${P(sx,sy)}Q${P(cx,cy)} ${P(ex,ey)}"/><path class="hd2 rs" style="--d:${d0+120+380}ms;stroke:${lc}" d="M${P(ex-hl*Math.cos(an-.45),ey-hl*Math.sin(an-.45))}L${P(ex,ey)}L${P(ex-hl*Math.cos(an+.45),ey-hl*Math.sin(an+.45))}"/>`}
 /* 나침반은 카드 왼쪽 위에 붙는다: 카드 높이·왼쪽 끝을 CSS 변수로 넘긴다(파일 목록을 펼치면 함께 올라간다) */
 function pin(){const r=card.getBoundingClientRect();document.documentElement.style.setProperty('--ch',card.offsetHeight+'px');document.documentElement.style.setProperty('--cl',Math.round(r.left)+'px')}
 
 const card=$('card');
 function select(n){const was=card.classList.contains('on');sel=n;if(!n){compass(null);card.classList.remove('on');return}
   const c=n.c,prev=C.slice(0,n.i).reverse().find(p=>p.size!=null),ds=prev&&c.size!=null?c.size-prev.size:0;
-  card.innerHTML=`<div class="hd"><span class="tg k-${c.kind}"><i></i><b>${esc(c.tag||c.h)}</b></span><span class="kd">${KIND[c.kind]}</span><span>${when(c.date)}</span>${c.tag?`<span>${esc(c.h)}</span>`:''}${LANES.length>1&&LANES[n.ln]&&LANES[n.ln].name?`<span class="br" style="color:${laneColor(n.ln)}">${esc(LANES[n.ln].name)}</span>`:''}${(c.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}${c.recon?'<span title="원본이 남아 있지 않아 이후 수정을 되돌려 재구성하고 당시 테스트로 검증한 버전">재구성</span>':''}</div>
+  card.innerHTML=`<div class="hd"><span class="tg k-${c.kind}${c.tag?' v':''}"><i></i><b>${esc(c.tag||c.h)}</b></span><span class="kd">${KIND[c.kind]}</span><span>${when(c.date)}</span>${c.tag?`<span>${esc(c.h)}</span>`:''}${LANES.length>1&&LANES[n.ln]&&LANES[n.ln].name?`<span class="br" style="color:${laneColor(n.ln)}">${esc(LANES[n.ln].name)}</span>`:''}${(c.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}${c.recon?'<span title="원본이 남아 있지 않아 이후 수정을 되돌려 재구성하고 당시 테스트로 검증한 버전">재구성</span>':''}</div>
     <h3>${esc(c.title)}</h3>${c.note?`<p>${esc(c.note)}</p>`:''}${c.bullets.length?`<ul>${c.bullets.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
     <div class="ft"><span><span class="add">+${c.add}</span> <span class="del">−${c.del}</span></span>${c.tag&&c.size!=null?`<span>${KB(c.size)}${ds?` (${ds>0?'+':'−'}${KB(Math.abs(ds))})`:''}</span>`:''}</div>
     <button class="fx" aria-expanded="false">[+] 바뀐 파일 ${c.files.length}</button><div class="fl">${c.files.map((f,k)=>{const fm=Math.max(1,...c.files.map(g=>g.a+g.d)),why=f.k!=null?'':WHY[f.why||'none'];
@@ -570,12 +585,12 @@ cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;p.
   if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down.moved=1;
   if(pinch&&P.size===2){const [a,b]=[...P.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
     moved=true;cam.s=Math.max(.2,Math.min(6,pinch.s*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));cam.x=mx-pinch.w[0]*cam.s;cam.y=my-pinch.w[1]*cam.s}
-  else if(drag){const [wx,wy]=toW(e.clientX,e.clientY),d=Math.max(1,e.timeStamp-drag.lt);drag.vx=drag.vx*.6+(wx-drag.lx)/d*.4;drag.vy=drag.vy*.6+(wy-drag.ly)/d*.4;drag.lx=wx;drag.ly=wy;drag.lt=e.timeStamp;drag.n.x=wx+drag.dx;drag.n.y=wy+drag.dy}
+  else if(drag){const [wx,wy]=toW(e.clientX,e.clientY),d=Math.max(1,e.timeStamp-drag.lt);drag.vx=drag.vx*.6+(wx-drag.lx)/d*.4;drag.vy=drag.vy*.6+(wy-drag.ly)/d*.4;drag.lx=wx;drag.ly=wy;drag.lt=e.timeStamp;if(TENSE){drag.tx=wx+drag.dx;drag.ty=wy+drag.dy}else{drag.n.x=wx+drag.dx;drag.n.y=wy+drag.dy}}
   else if(pan){moved=true;const d=Math.max(1,e.timeStamp-pan.lt);pan.vx=pan.vx*.6+(e.clientX-pan.lx)/d*.4;pan.vy=pan.vy*.6+(e.clientY-pan.ly)/d*.4;pan.lx=e.clientX;pan.ly=e.clientY;pan.lt=e.timeStamp;cam.x=pan.cx+e.clientX-pan.x;cam.y=pan.cy+e.clientY-pan.y}});
 function up(e){P.delete(e.pointerId);if(down&&!down.moved&&performance.now()-down.t<400)select(down.n===sel?null:down.n);
   const fresh=o=>o&&e.timeStamp-o.lt<90;
   if(!RM&&!P.size&&fresh(pan)&&!(down&&!down.moved)){const cl=v=>Math.max(-2.5,Math.min(2.5,v));inert.x=cl(pan.vx);inert.y=cl(pan.vy)}
-  if(drag&&fresh(drag)){drag.n.vx=drag.vx*TICK*.5;drag.n.vy=drag.vy*TICK*.5}
+  if(drag&&fresh(drag)&&!TENSE){drag.n.vx=drag.vx*TICK*.5;drag.n.vy=drag.vy*TICK*.5}
   down=null;drag=null;pan=null;if(P.size<2)pinch=null;
   if(P.size===1){const p=[...P.values()][0];pan={x:p.x,y:p.y,cx:cam.x,cy:cam.y,vx:0,vy:0,lx:p.x,ly:p.y,lt:e.timeStamp}}if(!P.size)cv.classList.remove('grab')}
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);

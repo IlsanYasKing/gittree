@@ -9,7 +9,8 @@
   "node": "dot",
   "label": "dotmatrix",
   "card": "neon",
-  "compass": "arrows"
+  "compass": "arrows",
+  "physics": "tense"
  },
  "fonts": {
   "sans": "\"Pretendard Variable\",Pretendard,system-ui,-apple-system,\"Apple SD Gothic Neo\",sans-serif",
