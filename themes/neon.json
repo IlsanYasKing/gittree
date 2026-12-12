@@ -7,7 +7,9 @@
   "lineage": "arrow",
   "fork": "arrow",
   "node": "dot",
-  "label": "dotmatrix"
+  "label": "dotmatrix",
+  "card": "neon",
+  "compass": "arrows"
  },
  "fonts": {
   "sans": "\"Pretendard Variable\",Pretendard,system-ui,-apple-system,\"Apple SD Gothic Neo\",sans-serif",
@@ -57,7 +59,11 @@
     "forkAlpha": 0.45,
     "beadAlpha": 0.6,
     "beadW": 1.8,
-    "beadH": 1.5
+    "beadH": 1.5,
+    "cardBg": "#ee5c33",
+    "cardInk": "#1f0800",
+    "cardDim": "rgba(31,8,0,.62)",
+    "cardLine": "rgba(31,8,0,.16)"
    },
    "background": {
     "type": "discs",
@@ -169,7 +175,12 @@
     "forkAlpha": 0.4,
     "beadAlpha": 0.55,
     "beadW": 2.6,
-    "beadH": 1.2
+    "beadH": 1.2,
+    "cardBg": "#ff3f86",
+    "cardInk": "#1a000c",
+    "cardDim": "rgba(26,0,12,.62)",
+    "cardLine": "rgba(26,0,12,.18)",
+    "cardGlow": "0 0 38px rgba(255,63,134,.38)"
    },
    "background": {
     "type": "discs",

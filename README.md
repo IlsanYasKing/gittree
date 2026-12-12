@@ -126,6 +126,9 @@ GitHub는 액션이 저장소 화면에 탭이나 버튼을 추가하는 것을 
 | `style.fork` | 갈라짐·병합: `curve`(굵기가 변하는 곡선, 기본) 또는 `arrow`(가는 곡선 화살표) |
 | `style.node` | 노드: `block`(블록 + 테두리 상자 라벨, 기본) 또는 `dot`(커밋은 점, 버전은 기운 원반) |
 | `style.label` | 버전 라벨: `box`(글꼴, 기본) 또는 `dotmatrix`(점 글자) |
+| `style.card` | 카드: `box`(강조색 테두리 판, 기본) 또는 `neon`(테두리 없는 둥근 단색 판, 가로 축으로 돌며 등장) |
+| `style.compass` | 나침반: `tab`(카드 위 탭, 기본) 또는 `arrows`(판 없이 카드 왼쪽 위에 뜨는 화살표) |
+| `colors.cardBg` / `cardInk` / `cardDim` / `cardLine` / `cardGlow` | `card: neon`의 판 색, 글자색, 보조 글자색, 구분선, 그림자 |
 | `glass` | 글래스 버튼 바탕: `dark` 또는 `light` |
 | `colors.accent` / `onAccent` | 강조색(노드·실선·추가 줄)과 그 위 글자색 |
 | `colors.ink` / `dim` / `faint` | 본문, 보조, 가장 흐린 글자 |

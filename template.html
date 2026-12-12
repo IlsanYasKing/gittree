@@ -60,6 +60,24 @@ button{-webkit-tap-highlight-color:transparent}
 #cmp .ray{stroke:var(--lime);stroke-width:2;stroke-linecap:square}
 #cmp .res{stroke:var(--lime);stroke-width:1.5;fill:none}
 #cmp text.on{fill:var(--ink)}
+/* card: neon = 테두리 없는 둥근 단색 판. 카드 안 색은 모두 카드 색 한 계열(cardInk)로 바뀐다.
+   가로 중앙선을 축으로 돌며 들어와 가볍게 한 번 튕기고 멈춘다. 움직임 줄이기면 돌지 않고 나타난다 */
+[data-card=neon] #card{border:0;border-radius:22px;padding:14px 18px 12px;background:var(--cardbg);color:var(--cardink);box-shadow:var(--cardglow,none);
+  --lime:var(--cardink);--ink:var(--cardink);--dim:var(--carddim);--faint:var(--carddim);--doc:var(--carddim);--del:var(--cardink);--line:var(--cardline);--line2:var(--cardline);--panel:var(--cardbg);
+  transform:perspective(900px) rotateX(90deg);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.4,0,1,1),opacity .18s ease .08s}
+[data-card=neon] #card.on{transform:none;opacity:1;pointer-events:auto;animation:flipin .64s cubic-bezier(.22,.9,.32,1) both}
+@keyframes flipin{0%{transform:perspective(900px) rotateX(90deg);opacity:0}35%{opacity:1}60%{transform:perspective(900px) rotateX(-13deg)}82%{transform:perspective(900px) rotateX(4deg)}100%{transform:perspective(900px) rotateX(0)}}
+[data-card=neon] #card .tg b{border-color:var(--cardink)}[data-card=neon] #card .del{opacity:.7}
+[data-card=neon] #card .fx{color:var(--cardink)}[data-card=neon] #card .br{color:var(--cardink)!important;font-weight:700}
+/* compass: arrows = 판 없이 카드 바깥 왼쪽 위에 뜨는 화살표. 영역별 곧은 화살표(길이 = 비중)가 큰 순서로 그려지고, 결과 방향은 휘어 들어가는 굵은 화살표 */
+[data-compass=arrows] #cmp{background:none;border:0;bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--ch,0px) + 6px);transform:none;transition:opacity .2s ease,visibility 0s linear .2s}
+[data-compass=arrows] #cmp.on{transition:opacity .2s ease,visibility 0s}
+[data-compass=arrows] #cmp .ar{fill:none;stroke:var(--cardbg);stroke-width:1.6;stroke-linecap:butt;stroke-linejoin:miter;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .42s cubic-bezier(.32,.72,0,1) forwards;animation-delay:var(--d,0ms)}
+[data-compass=arrows] #cmp .rs{stroke:var(--lineage,var(--ink));stroke-width:2.2}[data-compass=arrows] #cmp .hd2.rs{stroke-width:2.2}
+[data-compass=arrows] #cmp .hd2{stroke-width:1.6;fill:none;stroke-linecap:butt;stroke-linejoin:miter;opacity:0;animation:show .12s ease forwards;animation-delay:var(--d,0ms)}
+[data-compass=arrows] #cmp .tk{fill:var(--dim)}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes show{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){[data-card=neon] #card.on{animation:none}[data-compass=arrows] #cmp .ar{animation:none;stroke-dashoffset:0}[data-compass=arrows] #cmp .hd2{animation:none;opacity:1}}
 #card{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:430px;margin-left:auto;max-height:46vh;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1.5px solid var(--lime);padding:12px 14px;transform:translateY(calc(100% + 40px));transition:transform .5s cubic-bezier(.32,.72,0,1)}
 #card.on{transform:none}
 .hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:12px/1.4 var(--mono);color:var(--dim)}
@@ -137,7 +155,7 @@ if(THEME0.modes&&!MODEQ&&DARKQ.addEventListener)DARKQ.addEventListener('change',
    edge: dash = 점선 | beads = 흐르는 구슬 사슬. lineage: line = 직선 | arrow = 곡선 화살표.
    fork: curve = 굵기가 변하는 곡선 | arrow = 가는 곡선 화살표. node: block = 블록·테두리 라벨 | dot = 점·원반.
    label: box = 테두리 상자 | dotmatrix = 점 글자 */
-const STY=Object.assign({edge:'dash',lineage:'line',fork:'curve',node:'block',label:'box'},THEME.style||{});
+const STY=Object.assign({edge:'dash',lineage:'line',fork:'curve',node:'block',label:'box',card:'box',compass:'tab'},THEME.style||{});
 /* 개발용 밝음·어두움 전환(생성기 --dev): 주소의 #mode를 바꿔 다시 연다 */
 if(DATA.meta&&DATA.meta.dev&&THEME0.modes){const d=document.getElementById('devmode'),cur=MODEQ||(DARKQ.matches?'dark':'light');d.hidden=false;
   d.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===cur);b.onclick=()=>{location.hash='mode='+b.dataset.v;location.reload()}})}
@@ -146,7 +164,9 @@ const C=DATA.commits||[],TC=Object.assign({accent:'#c5f23a',onAccent:'#000',ink:
 {const r=document.documentElement,v={lime:'accent',on:'onAccent',ink:'ink',dim:'dim',faint:'faint',doc:'doc',del:'del',panel:'panel',line:'line',line2:'line2',axis:'axis',sheet:'sheet',code:'code',addbg:'addBg',delbg:'delBg',delink:'delInk',page:'page',glow:'glow'};
   for(const k in v)if(TC[v[k]])r.style.setProperty('--'+k,TC[v[k]]);
   const F=THEME.fonts||{};if(F.mono)r.style.setProperty('--mono',F.mono);if(F.sans)r.style.setProperty('--sans',F.sans);
-  r.style.colorScheme=THEME.scheme||'dark';r.dataset.glass=THEME.glass||'dark'}
+  r.style.colorScheme=THEME.scheme||'dark';r.dataset.glass=THEME.glass||'dark';
+  const St=THEME.style||{};if(St.card)r.dataset.card=St.card;if(St.compass)r.dataset.compass=St.compass;
+  const cv2={cardbg:'cardBg',cardink:'cardInk',carddim:'cardDim',cardline:'cardLine',cardglow:'cardGlow',lineage:'lineage'};for(const k in cv2)if(TC[cv2[k]])r.style.setProperty('--'+k,TC[cv2[k]])}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KB=b=>b==null?'—':(b/1024).toFixed(b<102400?1:0)+' KB';
@@ -371,6 +391,8 @@ function discBG(B){const c=$('bg'),g=c.getContext('2d');if(!g)return null;let d=
       const panX=(cam.x-h.x)+(cam.s/h.s-1)*0,panY=cam.y-h.y;
       let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;N.forEach(n=>{const sx=n.x*cam.s+cam.x,sy=n.y*cam.s+cam.y;if(sx<x0)x0=sx;if(sx+n.wd*cam.s>x1)x1=sx+n.wd*cam.s;if(sy<y0)y0=sy;if(sy>y1)y1=sy});
       x0-=16;y0-=22;x1+=24;y1+=26;
+      /* 카드가 열려 있으면 카드 위 나침반 자리(왼쪽 위 약 150px 정사각형)도 비운다. 카드 뒤는 카드가 가린다 */
+      const cr=card.classList.contains('on')?card.getBoundingClientRect():null,K=cr?[cr.left-8,cr.top-150,cr.left+150,cr.top]:null;
       const w=2*Math.PI/per;let acc=RM?0:Math.min(.05,dt/1000);if(RM)L.forEach(o=>{o.x=null});
       L.forEach(o=>{if(o.x==null){o.x=o.fx*W;o.y=o.fy*H}});
       while(acc>0){const s=Math.min(acc,1/240);acc-=s;sim+=s;
@@ -378,7 +400,9 @@ function discBG(B){const c=$('bg'),g=c.getContext('2d');if(!g)return null;let d=
           o.vx+=((tx-o.x)*w*w-2*zeta*w*o.vx)*s;o.vy+=((ty-o.y)*w*w-2*zeta*w*o.vy)*s;o.x+=o.vx*s;o.y+=o.vy*s;
           const dx=o.x-tx,dy=o.y-ty,dd=Math.hypot(dx,dy);if(dd>teth){o.x=tx+dx/dd*teth;o.y=ty+dy/dd*teth;const vn=(o.vx*dx+o.vy*dy)/dd;if(vn>0){o.vx-=1.6*vn*dx/dd;o.vy-=1.6*vn*dy/dd}}
           const r=o.r*k+(o.z>1?10:2),cx=Math.max(x0,Math.min(x1,o.x)),cy=Math.max(y0,Math.min(y1,o.y)),ex=o.x-cx,ey=o.y-cy,e=Math.hypot(ex,ey);
-          if(e<r){if(e<1e-3){o.x=o.x<(x0+x1)/2?x0-r:x1+r}else{o.x=cx+ex/e*r;o.y=cy+ey/e*r;const vn=(o.vx*ex+o.vy*ey)/e;if(vn<0){o.vx-=vn*ex/e;o.vy-=vn*ey/e}}}})}
+          if(e<r){if(e<1e-3){o.x=o.x<(x0+x1)/2?x0-r:x1+r}else{o.x=cx+ex/e*r;o.y=cy+ey/e*r;const vn=(o.vx*ex+o.vy*ey)/e;if(vn<0){o.vx-=vn*ex/e;o.vy-=vn*ey/e}}}
+          if(K){const qx=Math.max(K[0],Math.min(K[2],o.x)),qy=Math.max(K[1],Math.min(K[3],o.y)),fx=o.x-qx,fy=o.y-qy,f=Math.hypot(fx,fy);
+            if(f<r){if(f<1e-3){o.y=K[1]-r}else{o.x=qx+fx/f*r;o.y=qy+fy/f*r;const vn=(o.vx*fx+o.vy*fy)/f;if(vn<0){o.vx-=vn*fx/f;o.vy-=vn*fy/f}}}}})}
       L.forEach(o=>{const far=o.z<1,bl=(far?(1-o.z)*blur:(o.z-1)*blur*1.8)+.6,al=far?.32+.6*o.z:.9,r=o.r*k,sw=Math.max(-.6,Math.min(.6,o.vx*.004)),
           asp=.18+.82*Math.abs(Math.cos(o.ph+o.vx*.012+sw*1.4)),col=cols[o.ci%cols.length];
         g.save();g.translate(o.x,o.y);g.rotate(o.rot+sw*.8);g.scale(1,asp);const R=r+bl,gd=g.createRadialGradient(0,0,0,0,0,R+(B.glow||0));
@@ -459,7 +483,20 @@ function compass(n,d0){if(!n){cmp.classList.remove('on');return}d0=d0||0;
   if(n.tot){const mx=Math.max(...n.w);U.forEach((u,k)=>{if(n.w[k]){const r=6+34*Math.sqrt(n.w[k]/mx);h+=`<line class="ray" style="--d:${D(k)}ms" x1="0" y1="0" x2="${(u[0]*r).toFixed(1)}" y2="${(u[1]*r).toFixed(1)}"/>`}});
     h+=n.spread<.35?`<text class="on ctr" style="--d:${dr}ms" x="0" y="0">분산</text>`:`<circle class="res" style="--d:${dr}ms;transform:translate(${(n.ux*40).toFixed(1)}px,${(n.uy*40).toFixed(1)}px)" r="3.5"/>`}
   else h+=`<rect class="ctr" style="--d:${d0+80}ms" x="-2" y="-2" width="4" height="4" fill="${TC.doc}"/>`;
+  if(STY.compass==='arrows')h=arrowsCompass(n,d0,D,dr);
   cmp.innerHTML=h;cmp.classList.add('on')}
+/* 화살표 나침반: 끝은 평평하고 머리는 뾰족한 V(계보 화살표와 같은 모양). 영역 끝에는 작은 점과 이름 */
+function arrowsCompass(n,d0,D,dr){let h='';const head=(x,y,ang,len,cls,d,col)=>{const a1=ang-.45,a2=ang+.45;
+    return `<path class="hd2 ${cls}" style="--d:${d}ms;stroke:${col}" d="M${(x-len*Math.cos(a1)).toFixed(1)} ${(y-len*Math.sin(a1)).toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}L${(x-len*Math.cos(a2)).toFixed(1)} ${(y-len*Math.sin(a2)).toFixed(1)}"/>`};
+  U.forEach((u,k)=>{h+=`<circle class="tk" cx="${(u[0]*40).toFixed(1)}" cy="${(u[1]*40).toFixed(1)}" r="1.2"/><text x="${u[0]*53}" y="${u[1]*53}"${n.w[k]?` class="on" style="--d:${D(k)}ms"`:''}>${short(AREA[k])}</text>`});
+  if(!n.tot)return h+`<circle class="tk" r="2"/>`;
+  const mx=Math.max(...n.w),cs=getComputedStyle(document.documentElement),cb=cs.getPropertyValue('--cardbg').trim()||TC.accent,lc=cs.getPropertyValue('--lineage').trim()||TC.ink;
+  U.forEach((u,k)=>{if(!n.w[k])return;const r=8+30*Math.sqrt(n.w[k]/mx),x=u[0]*r,y=u[1]*r;
+    h+=`<path class="ar" pathLength="1" style="--d:${D(k)}ms" d="M${(u[0]*3).toFixed(1)} ${(u[1]*3).toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}"/>`+head(x,y,Math.atan2(u[1],u[0]),5,'',D(k)+300,cb)});
+  if(n.spread<.35)return h+`<text class="on ctr" style="--d:${dr}ms" x="0" y="0">분산</text>`;
+  /* 결과: 가운데 옆에서 출발해 한 번 휘어 결과 방향 끝(반지름 44)으로 들어간다 */
+  const a=Math.atan2(n.uy,n.ux),ex=Math.cos(a)*44,ey=Math.sin(a)*44,sx=Math.cos(a+1.9)*12,sy=Math.sin(a+1.9)*12,cx=Math.cos(a+.9)*40,cy=Math.sin(a+.9)*40;
+  return h+`<path class="ar rs" pathLength="1" style="--d:${dr}ms" d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}"/>`+head(ex,ey,Math.atan2(ey-cy,ex-cx),8,'rs',dr+380,lc)}
 /* 나침반은 카드 왼쪽 위에 붙는다: 카드 높이·왼쪽 끝을 CSS 변수로 넘긴다(파일 목록을 펼치면 함께 올라간다) */
 function pin(){const r=card.getBoundingClientRect();document.documentElement.style.setProperty('--ch',card.offsetHeight+'px');document.documentElement.style.setProperty('--cl',Math.round(r.left)+'px')}
 
