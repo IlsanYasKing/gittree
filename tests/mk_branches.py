@@ -27,6 +27,12 @@ def edit(path, n):
     open(p, 'w').write('\n'.join(L))
 
 
+def mix(k=None):
+    """여러 영역을 섞어 고친다: 1~4개 영역, 영역마다 양을 크게 다르게 → 방향이 벡터 합으로 다양해진다"""
+    for a in random.sample(areas, k or random.choice([1, 2, 2, 3, 4])):
+        edit(a, random.choice([1, 2, 4, 8, 16, 32, 64]))
+
+
 def commit(msg):
     g('add', '-A')
     g('commit', '-q', '--allow-empty', '-m', msg)
@@ -55,8 +61,8 @@ for step in range(NB * 6):
         b = random.choice(active)
         g('checkout', '-q', b[0])
         edit(b[1], random.choice([2, 5, 15, 40]))
-        if random.random() < .3:
-            edit(os.path.join(os.path.dirname(random.choice(areas)), b[0].split('/')[1] + '.md'), 3)
+        if random.random() < .7:
+            mix(random.choice([1, 2, 3]))
         b[2] += 1
         commit(f'feat: {b[0].split("/")[1]} 작업 {b[2]}')
         if b[2] == 2 and random.random() < .5:   # main 끌어오기
@@ -78,9 +84,9 @@ for step in range(NB * 6):
             ver[2] = 0
         g('tag', 'v%d.%d.%d' % tuple(ver) if ver[2] else 'v%d.%d' % tuple(ver[:2]))
         if random.random() < .3:
-            g('tag', 'release-%d' % pr)   # 버전이 아닌 태그
+            g('tag', 'release-%d' % step)   # 버전이 아닌 태그
     else:
-        edit(random.choice(areas), random.choice([1, 3, 8]))
+        mix()
         commit('fix: main 직접 수정')
 commit('docs: 빈 커밋')
 open(os.path.join(R, 'logo.png'), 'wb').write(os.urandom(4000))

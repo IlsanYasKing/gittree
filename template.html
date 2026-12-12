@@ -30,6 +30,12 @@ button{-webkit-tap-highlight-color:transparent}
 #emph button{height:32px;min-width:52px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--dim);font:11px var(--mono);cursor:pointer}
 #emph button[aria-selected=true]{background:var(--lime);color:var(--on)}
 #emph button:focus-visible{outline:1.5px solid var(--lime);outline-offset:2px}
+#lanes{position:fixed;z-index:3;top:calc(max(8px,env(safe-area-inset-top)) + 168px);left:0;right:0;display:none;gap:6px;overflow-x:auto;padding:2px max(12px,env(safe-area-inset-left));scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#lanes.on{display:flex}#lanes::-webkit-scrollbar{display:none}
+#lanes button{flex:none;height:32px;display:flex;align-items:center;gap:6px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--dim);font:11px var(--mono);cursor:pointer}
+#lanes button i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+#lanes button[aria-pressed=true]{color:var(--ink);border-color:var(--c)}
+#lanes button:focus-visible{outline:1.5px solid var(--lime);outline-offset:2px}
 #cmp{position:fixed;z-index:2;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));width:124px;height:124px;pointer-events:none;overflow:visible}
 #cmp text{font:10px var(--mono);fill:var(--dim);text-anchor:middle;dominant-baseline:middle}
 #cmp .ax{stroke:var(--axis);stroke-width:1}
@@ -91,6 +97,7 @@ button{-webkit-tap-highlight-color:transparent}
 <svg id="cmp" viewBox="-62 -62 124 124" aria-hidden="true"></svg>
 <button id="fit" aria-label="기준 화면으로"></button>
 <div id="emph" role="tablist" aria-label="강조할 선"><button role="tab" data-m="ver" aria-selected="true">버전</button><button role="tab" data-m="br" aria-selected="false">브랜치</button></div>
+<div id="lanes" aria-label="브랜치 고르기"></div>
 <div id="card" role="dialog" aria-live="polite"></div>
 <div id="code" role="dialog" aria-modal="true" aria-labelledby="cpath" aria-hidden="true">
   <div class="ch"><button id="cb" class="glass" aria-label="닫기"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3L5 8l5 5"/></svg></button>
@@ -149,7 +156,7 @@ function semParent(i){const p=ver(C[i].tag);let want=null;
    버전 계보(v2.3.1 → v2.3 → v2.0)는 평소엔 그리지 않고, 버전 노드를 고르면 그 계보만 강조색으로 그린다 */
 const E=[];
 N.forEach((n,i)=>{n.p.forEach((p,k)=>E.push({a:p,b:i,git:k?2:1,fork:!k&&N[p].ln!==n.ln}))});
-let EMPH='ver';   /* 강조 탭: ver = 버전 계보 실선 + 나머지 점선, br = 부모 연결을 브랜치 색 실선(표준 git 그래프) */
+let EMPH='ver',FOCUS=null;   /* 강조 탭: ver = 버전 계보 실선 + 나머지 점선, br = 부모 연결을 브랜치 색 실선(표준 git 그래프) */
 const LIN=[];N.forEach((n,i)=>{if(n.tagged&&i){const p=semParent(i);if(p>=0)LIN.push([p,i])}});
 function lineage(n){const out=[];let i=n.i;while(i>0&&C[i].tag){const p=semParent(i);if(p<0)break;out.push([p,i]);i=p}return out}
 /* 브랜치 색: 줄기(레인 0)는 dim 색, 나머지는 테마 colors.lanes 몇 개를 돌려 쓴다.
@@ -173,11 +180,13 @@ function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight
 
 /* 카메라 */
 const cam={s:1,x:0,y:0},tc={s:1,x:0,y:0};let follow=true;
-function home(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;N.forEach(n=>{x0=Math.min(x0,n.ax-n.bw/2);x1=Math.max(x1,n.ax-n.bw/2+n.wd);y0=Math.min(y0,n.ay-12);y1=Math.max(y1,n.ay+12)});
-  const top=Math.min(140,H*.18),bot=card.classList.contains('on')?Math.min(card.offsetHeight+24,H*.5):40,side=28;
-  const s=Math.max(.25,Math.min(3,(W-side*2)/(x1-x0||1),(H-top-bot)/(y1-y0||1)));
+function home(ns){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;(ns||N).forEach(n=>{x0=Math.min(x0,n.ax-n.bw/2);x1=Math.max(x1,n.ax-n.bw/2+n.wd);y0=Math.min(y0,n.ay-12);y1=Math.max(y1,n.ay+12)});
+  const top=Math.min(EMPH==='br'?214:176,H*.26),bot=card.classList.contains('on')?Math.min(card.offsetHeight+24,H*.5):40,side=28;
+  const s=Math.max(.25,Math.min(ns?1:3,(W-side*2)/(x1-x0||1),(H-top-bot)/(y1-y0||1)));   /* 브랜치 하나에 맞출 때는 너무 가까이 가지 않는다 */
   return{s,x:side+((W-side*2)-(x1-x0)*s)/2-x0*s,y:top+((H-top-bot)-(y1-y0)*s)/2-y0*s}}
-function fit(){Object.assign(tc,home());follow=true;zt=null;inert.x=inert.y=0}
+function focusNodes(){const S=new Set();N.forEach(n=>{if(n.ln===FOCUS)S.add(n.i)});
+  E.forEach(e=>{if(N[e.b].ln===FOCUS||N[e.a].ln===FOCUS&&e.git===2){S.add(e.a);S.add(e.b)}});return[...S].map(i=>N[i])}
+function fit(){Object.assign(tc,home(FOCUS==null?null:focusNodes()));follow=true;zt=null;inert.x=inert.y=0}
 const toW=(x,y)=>[(x-cam.x)/cam.s,(y-cam.y)/cam.s];
 
 /* 물리: 제자리(앵커) 스프링 + 간선 스프링 + 라벨끼리 밀어내기 */
@@ -199,40 +208,47 @@ function step(t){
    병합 = 브랜치가 걸어온 방향으로 나와서 병합 커밋이 줄기에서 걸어온 방향으로 들어간다. 굵게 시작해 가늘어진다(빨려 들어감).
    점선 모드에서는 점이 시간 방향(부모 → 자식)으로 천천히 흐른다 */
 function dirIn(n){const p=n.p.length?N[n.p[0]]:null;let dx=p?n.x-p.x:n.ux,dy=p?n.y-p.y:n.uy,m=Math.hypot(dx,dy);if(m<1e-3){dx=n.ux;dy=n.uy;m=Math.hypot(dx,dy)||1}return[dx/m,dy/m]}
-function flow(e,a,b,t,px,solid){const d=Math.hypot(b.x-a.x,b.y-a.y);if(d<1)return;const k=Math.min(d*.35,90),k2=Math.min(d*.28,70);
+function flow(e,a,b,t,px,solid,wmul){const d=Math.hypot(b.x-a.x,b.y-a.y);if(d<1)return;const k=Math.min(d*.35,90),k2=Math.min(d*.28,70);
   const ta=dirIn(a),tb=e.git===2?dirIn(b):[b.ux,b.uy];
   const P=[a.x,a.y,a.x+ta[0]*k,a.y+ta[1]*k,b.x-tb[0]*k2,b.y-tb[1]*k2,b.x,b.y],S=28,pts=[],cum=[0];
   for(let j=0;j<=S;j++){const u=j/S,v=1-u,w0=v*v*v,w1=3*v*v*u,w2=3*v*u*u,w3=u*u*u;pts.push([w0*P[0]+w1*P[2]+w2*P[4]+w3*P[6],w0*P[1]+w1*P[3]+w2*P[5]+w3*P[7]]);
     if(j)cum.push(cum[j-1]+Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]))}
   const L=cum[S],thin=.35,wid=u=>e.git===2?1-(1-thin)*u*u:thin+(1-thin)*Math.sqrt(u);
-  if(solid){for(let j=1;j<=S;j++){ctx.lineWidth=1.8*px*wid((j-.5)/S);ctx.beginPath();ctx.moveTo(pts[j-1][0],pts[j-1][1]);ctx.lineTo(pts[j][0],pts[j][1]);ctx.stroke()}return}
-  const gap=6.5*px,ph=RM?0:(t*.012*px)%gap;let j=1;
-  for(let s0=ph;s0<L;s0+=gap){while(j<S&&cum[j]<s0)j++;const f=(s0-cum[j-1])/((cum[j]-cum[j-1])||1),x=pts[j-1][0]+(pts[j][0]-pts[j-1][0])*f,y=pts[j-1][1]+(pts[j][1]-pts[j-1][1])*f;
-    ctx.beginPath();ctx.arc(x,y,1.25*px*wid(s0/L),0,6.2832);ctx.fill()}}
+  const at=s0=>{let j=1;while(j<S&&cum[j]<s0)j++;const f=(s0-cum[j-1])/((cum[j]-cum[j-1])||1);return[pts[j-1][0]+(pts[j][0]-pts[j-1][0])*f,pts[j-1][1]+(pts[j][1]-pts[j-1][1])*f]};
+  /* 흐름: 화면에서 초당 약 4px, 시간 방향(부모 → 자식). 움직임 줄이기면 멈춘다 */
+  if(solid){ctx.setLineDash([]);for(let j=1;j<=S;j++){ctx.lineWidth=1.8*wmul*px*wid((j-.5)/S);ctx.beginPath();ctx.moveTo(pts[j-1][0],pts[j-1][1]);ctx.lineTo(pts[j][0],pts[j][1]);ctx.stroke()}
+    /* 실선 위에서는 바탕색 작은 틈이 같은 방향으로 흐른다 */
+    const gap=16*px,ph=RM?0:(t*.004*px)%gap,fs=ctx.fillStyle;ctx.fillStyle=TC.node;
+    for(let s0=ph;s0<L;s0+=gap){const [x,y]=at(s0),r=.5*wmul*px*wid(s0/L);if(r>.25*px){ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill()}}ctx.fillStyle=fs;return}
+  const gap=6.5*px,ph=RM?0:(t*.004*px)%gap;
+  for(let s0=ph;s0<L;s0+=gap){const [x,y]=at(s0);ctx.beginPath();ctx.arc(x,y,1.25*wmul*px*wid(s0/L),0,6.2832);ctx.fill()}}
 function hatch(x,y,w,h,lw){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.strokeStyle=TC.accent;ctx.lineWidth=lw;
   for(let k=-h;k<w;k+=3.2){ctx.beginPath();ctx.moveTo(x+k,y+h);ctx.lineTo(x+k+h,y);ctx.stroke()}ctx.restore();ctx.strokeRect(x,y,w,h)}
 function draw(t){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
   ctx.setTransform(DPR*cam.s,0,0,DPR*cam.s,DPR*cam.x,DPR*cam.y);const px=1/cam.s;
   const near=sel?new Set([sel.i,...E.filter(e=>e.a===sel.i||e.b===sel.i).flatMap(e=>[e.a,e.b]),...(sel.tagged?(EMPH==='ver'?LIN.filter(l=>l.includes(sel.i)):lineage(sel)).flat():[])]):null;
-  const solid=EMPH==='br';
-  E.forEach(e=>{const a=N[e.a],b=N[e.b];const lit=!sel||e.a===sel.i||e.b===sel.i;ctx.globalAlpha=lit?1:.25;
-    const col=laneColor(e.git===2?a.ln:b.ln);ctx.strokeStyle=col;ctx.fillStyle=col;
-    if(e.git===2||e.fork)return flow(e,a,b,t,px,solid);
-    ctx.lineWidth=(solid?1.2:1)*px;ctx.setLineDash(solid?[]:[3*px,4*px]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()});
+  /* 브랜치 모드: 전체면 모든 부모 연결이 실선. 브랜치 하나를 고르면(지하철 노선도처럼) 그 브랜치에 닿는 선만 굵은 실선, 나머지는 흐린 점선 */
+  const br=EMPH==='br';
+  E.forEach(e=>{const a=N[e.a],b=N[e.b];const mine=FOCUS==null||a.ln===FOCUS&&(b.ln===FOCUS||e.git===2)||b.ln===FOCUS;
+    const solid=br&&mine,lit=(!sel||e.a===sel.i||e.b===sel.i)&&(!br||mine);ctx.globalAlpha=lit?1:.22;
+    const col=laneColor(e.git===2?a.ln:b.ln),wmul=br&&FOCUS!=null&&mine?1.6:1;ctx.strokeStyle=col;ctx.fillStyle=col;
+    if(e.git===2||e.fork)return flow(e,a,b,t,px,solid,wmul);
+    ctx.lineWidth=(solid?1.2:1)*wmul*px;ctx.setLineDash(solid?[]:[3*px,4*px]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()});
   ctx.setLineDash([]);ctx.strokeStyle=TC.accent;ctx.lineWidth=1.6*px;
   (EMPH==='ver'?LIN:sel&&sel.tagged?lineage(sel):[]).forEach(([p,i])=>{ctx.globalAlpha=!sel||sel.i===p||sel.i===i||EMPH!=='ver'?1:.25;
     ctx.beginPath();ctx.moveTo(N[p].x,N[p].y);ctx.lineTo(N[i].x,N[i].y);ctx.stroke()});ctx.globalAlpha=1;
   ctx.setLineDash([]);ctx.font=FONT;ctx.textBaseline='middle';
-  N.forEach(n=>{ctx.globalAlpha=!near||near.has(n.i)?1:.3;const x=n.x-n.bw/2,y=n.y-n.h/2;
+  const dimN=n=>(near&&!near.has(n.i))||(EMPH==='br'&&FOCUS!=null&&n.ln!==FOCUS);
+  N.forEach(n=>{ctx.globalAlpha=dimN(n)?.3:1;const x=n.x-n.bw/2,y=n.y-n.h/2;
     if(!n.tagged){ctx.fillStyle=TC.node;ctx.fillRect(x,y,n.bw,n.h);ctx.strokeStyle=n===sel?TC.accent:laneColor(n.ln);ctx.lineWidth=1.5;ctx.strokeRect(x+.75,y+.75,n.bw-1.5,n.h-1.5);return}
     const on=n===sel;ctx.fillStyle=on?TC.accent:TC.node;ctx.fillRect(x+n.bw,y,n.tw,n.h);
     ctx.strokeStyle=TC.accent;ctx.lineWidth=1.8;ctx.strokeRect(x+n.bw-.9,y+.9,n.tw,n.h-1.8);
     const blink=n===last&&!RM&&Math.floor(t/550)%2;ctx.globalAlpha*=blink?.25:1;
     if(n.c.kind==='patch')hatch(x+.9,y+.9,n.bw-1.8,n.h-1.8,1.4);else{ctx.fillStyle=TC.accent;ctx.fillRect(x,y,n.bw,n.h)}
-    ctx.globalAlpha=!near||near.has(n.i)?1:.3;ctx.fillStyle=on?TC.onAccent:TC.ink;ctx.fillText(n.c.tag,x+n.bw+7,n.y+.5)});
+    ctx.globalAlpha=dimN(n)?.3:1;ctx.fillStyle=on?TC.onAccent:TC.ink;ctx.fillText(n.c.tag,x+n.bw+7,n.y+.5)});
   /* 브랜치 이름: 브랜치마다 마지막 커밋 오른쪽에 그 브랜치 색으로. 브랜치가 하나뿐이면 생략 */
-  if(LANES.length>1){ctx.font=LFONT;tip.forEach((n,l)=>{const nm=LANES[l]&&LANES[l].name;if(!nm)return;ctx.globalAlpha=!near||near.has(n.i)?1:.3;
+  if(LANES.length>1){ctx.font=LFONT;tip.forEach((n,l)=>{const nm=LANES[l]&&LANES[l].name;if(!nm)return;ctx.globalAlpha=dimN(n)?.3:1;
     ctx.fillStyle=laneColor(l);ctx.fillText(nm,n.x-n.bw/2+n.wd+6,n.y+.5)})}
   ctx.globalAlpha=1}
 
@@ -388,7 +404,13 @@ cv.addEventListener('wheel',e=>{e.preventDefault();follow=false;inert.x=inert.y=
   zt={s:Math.max(.2,Math.min(6,base*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0018)))),px:e.clientX,py:e.clientY,wx,wy}},{passive:false});
 cv.addEventListener('dblclick',e=>{if(!hit(...toW(e.clientX,e.clientY)))fit()});
 $('fit').addEventListener('click',fit);
-$('emph').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;EMPH=b.dataset.m;$('emph').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b))});
+/* 브랜치 고르기: 전체 + 브랜치마다 하나(처음 나온 순서). 고르면 그 브랜치가 보이게 화면을 맞춘다 */
+const laneOrder=[...new Set(N.map(n=>n.ln))].sort((a,b)=>a===0?-1:b===0?1:[...tip.keys()].indexOf(a)-[...tip.keys()].indexOf(b));
+$('lanes').innerHTML=`<button data-l="" aria-pressed="true" style="--c:var(--ink)">전체</button>`+laneOrder.map(l=>`<button data-l="${l}" aria-pressed="false" style="--c:${laneColor(l)}"><i></i>${esc(LANES[l]&&LANES[l].name||'#'+l)}</button>`).join('');
+$('lanes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;FOCUS=b.dataset.l===''?null:+b.dataset.l;
+  $('lanes').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));select(null);fit()});
+$('emph').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;EMPH=b.dataset.m;$('emph').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  $('lanes').classList.toggle('on',EMPH==='br'&&LANES.length>1);if(EMPH!=='br'&&FOCUS!=null){FOCUS=null;$('lanes').querySelectorAll('button').forEach((x,k)=>x.setAttribute('aria-pressed',!k))}fit()});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(code.classList.contains('on'))closeCode();else select(null)}});
 addEventListener('resize',()=>{resize();fit()});
