@@ -1,7 +1,7 @@
 """git 저장소의 커밋 기록을 탄성 트리 페이지(HTML 한 장)로 만든다.
 
 사용:
-    python3 gittree.py [저장소 경로] [-c 설정.json] [-t 테마] [-o 결과.html] [--no-code]
+    python3 gittree.py [저장소 경로] [-c 설정.json] [-t 테마] [-o 결과.html] [--no-code] [--dev]
 
 - 설정 파일을 지정하지 않으면 저장소 안의 .gittree.json을 찾고, 없으면 기본값을 쓴다.
 - 테마는 themes/<이름>.json 또는 JSON 파일 경로. 설정의 "theme"보다 -t가 우선한다.
@@ -373,6 +373,7 @@ def main():
     ap.add_argument('-o', '--out')
     ap.add_argument('--title', help='페이지 제목(설정 파일의 title보다 우선)')
     ap.add_argument('--no-code', action='store_true', help='코드 조각을 넣지 않는다(트리·카드·파일 목록만)')
+    ap.add_argument('--dev', action='store_true', help='밝음·어두움 전환 버튼을 보인다(modes가 있는 테마의 확인용)')
     args = ap.parse_args()
     root = os.path.abspath(args.repo)
     # 얕은 clone(CI 기본값)은 기록이 잘려 트리가 틀리게 나오므로 이유를 적고 멈춘다
@@ -396,6 +397,8 @@ def main():
     names, angles = assign_areas(commits, cfg)
     lanes = assign_lanes(root, commits)
     data = {'meta': {'title': title, 'areas': names, 'angles': angles, 'lanes': lanes}, 'commits': commits}
+    if args.dev:
+        data['meta']['dev'] = True
 
     tpl = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
     # </script> 등으로 스크립트가 끊기지 않게 < 를 이스케이프한다
