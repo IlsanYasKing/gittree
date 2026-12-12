@@ -1,0 +1,139 @@
+{
+ "name": "bio",
+ "label": "바이올로지컬(시험판)",
+ "scheme": "auto",
+ "style": {
+  "edge": "hypha",
+  "lineage": "vein",
+  "fork": "curve",
+  "node": "cell",
+  "label": "box",
+  "card": "spore",
+  "compass": "arrows",
+  "physics": "viscous"
+ },
+ "fonts": {
+  "sans": "\"Pretendard Variable\",Pretendard,system-ui,-apple-system,\"Apple SD Gothic Neo\",sans-serif",
+  "mono": "\"JetBrains Mono\",ui-monospace,SFMono-Regular,Menlo,monospace",
+  "css": [
+   "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css",
+   "https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/700.css"
+  ]
+ },
+ "modes": {
+  "light": {
+   "scheme": "light",
+   "glass": "light",
+   "colors": {
+    "accent": "#4f8a2b",
+    "onAccent": "#f6f3e6",
+    "ink": "#2a2a1c",
+    "dim": "#6b6a52",
+    "faint": "#a8a58c",
+    "doc": "#a8a58c",
+    "del": "#e0533f",
+    "node": "#f1ecda",
+    "panel": "#f1ecda",
+    "line": "rgba(42,42,28,.12)",
+    "line2": "rgba(42,42,28,.12)",
+    "axis": "rgba(42,42,28,.12)",
+    "sheet": "rgba(240,248,255,.97)",
+    "code": "#2a2a1c",
+    "addBg": "rgba(40,160,220,.1)",
+    "delBg": "rgba(224,83,63,.08)",
+    "delInk": "#6b6a52",
+    "page": "#ece6d2",
+    "glow": "rgba(79,138,43,.45)",
+    "lane0": "#6f8f3a",
+    "lanes": [
+     "#b5652e",
+     "#7a5aa6",
+     "#2f8a7a",
+     "#b08a1e",
+     "#a8445e",
+     "#4a78a8"
+    ],
+    "lineage": "#3f6f1f",
+    "verInk": "#2a2a1c",
+    "edgeAlpha": 0.75,
+    "cardBg": "#e4dcc2",
+    "compass": "#4f8a2b",
+    "cardGlow": "0 8px 24px rgba(60,50,20,.22)"
+   },
+   "background": {
+    "type": "cells",
+    "stops": [
+     [
+      0,
+      "#f4f0e2"
+     ],
+     [
+      1,
+      "#e0d9c3"
+     ]
+    ],
+    "fill": "rgba(110,140,70,.07)",
+    "membrane": "rgba(90,120,60,.2)",
+    "organelle": "rgba(120,100,60,.15)",
+    "count": 7
+   }
+  },
+  "dark": {
+   "scheme": "dark",
+   "glass": "dark",
+   "colors": {
+    "accent": "#9be15d",
+    "onAccent": "#0c1408",
+    "ink": "#e4edd6",
+    "dim": "#93a37f",
+    "faint": "#56634a",
+    "doc": "#56634a",
+    "del": "#e0533f",
+    "node": "#121a0e",
+    "panel": "#121a0e",
+    "line": "rgba(228,237,214,.1)",
+    "line2": "rgba(228,237,214,.1)",
+    "axis": "rgba(228,237,214,.1)",
+    "sheet": "rgba(6,14,24,.96)",
+    "code": "#e4edd6",
+    "addBg": "rgba(40,160,220,.1)",
+    "delBg": "rgba(224,83,63,.08)",
+    "delInk": "#93a37f",
+    "page": "#0b1209",
+    "glow": "rgba(155,225,93,.5)",
+    "lane0": "#9be15d",
+    "lanes": [
+     "#f0a35a",
+     "#c08cf0",
+     "#5fd4bf",
+     "#e8c84a",
+     "#f0708f",
+     "#7fb0f0"
+    ],
+    "lineage": "#c8ff8a",
+    "verInk": "#e4edd6",
+    "edgeAlpha": 0.75,
+    "cardBg": "#1c2a14",
+    "compass": "#9be15d",
+    "cardGlow": "0 0 30px rgba(155,225,93,.18)"
+   },
+   "background": {
+    "type": "cells",
+    "stops": [
+     [
+      0,
+      "#101a0c"
+     ],
+     [
+      1,
+      "#070b05"
+     ]
+    ],
+    "fill": "rgba(155,225,93,.045)",
+    "membrane": "rgba(155,225,93,.14)",
+    "organelle": "rgba(200,180,120,.12)",
+    "count": 7
+   }
+  }
+ }
+}

@@ -73,12 +73,27 @@ button{-webkit-tap-highlight-color:transparent}
 /* compass: arrows = 판 없이 카드 바깥 왼쪽 위에 뜨는 화살표. 영역별 곧은 화살표(길이 = 비중)가 큰 순서로 그려지고, 결과 방향은 휘어 들어가는 굵은 화살표 */
 [data-compass=arrows] #cmp{background:none;border:0;bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--ch,0px) + 6px);transform:none;transition:opacity .2s ease,visibility 0s linear .2s}
 [data-compass=arrows] #cmp.on{transition:opacity .2s ease,visibility 0s}
-[data-compass=arrows] #cmp .ar{fill:none;stroke:var(--cardbg);stroke-width:1.6;stroke-linecap:butt;stroke-linejoin:miter;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .42s cubic-bezier(.32,.72,0,1) forwards;animation-delay:var(--d,0ms)}
+[data-compass=arrows] #cmp .ar{fill:none;stroke:var(--cmpc,var(--cardbg));stroke-width:1.6;stroke-linecap:butt;stroke-linejoin:miter;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .42s cubic-bezier(.32,.72,0,1) forwards;animation-delay:var(--d,0ms)}
 [data-compass=arrows] #cmp .rs{stroke:var(--lineage,var(--ink));stroke-width:2.2}[data-compass=arrows] #cmp .hd2.rs{stroke-width:2.2}
 [data-compass=arrows] #cmp .hd2{stroke-width:1.6;fill:none;stroke-linecap:butt;stroke-linejoin:miter;opacity:0;animation:show .12s ease forwards;animation-delay:var(--d,0ms)}
-[data-compass=arrows] #cmp .tk{fill:var(--dim)}[data-compass=arrows] #cmp .bd{fill:var(--cardbg);opacity:0;animation:show .14s ease forwards;animation-delay:var(--d,0ms)}
+[data-compass=arrows] #cmp .tk{fill:var(--dim)}[data-compass=arrows] #cmp .bd{fill:var(--cmpc,var(--cardbg));opacity:0;animation:show .14s ease forwards;animation-delay:var(--d,0ms)}
 @keyframes draw{to{stroke-dashoffset:0}}@keyframes show{to{opacity:1}}
 @media (prefers-reduced-motion:reduce){[data-compass=arrows] #cmp .bd{animation:none;opacity:1}[data-compass=arrows] #cmp .ar{animation:none;stroke-dashoffset:0}[data-compass=arrows] #cmp .hd2{animation:none;opacity:1}}
+/* card: glass = 아래에 뜨는 반투명 유리판(위쪽 광택). spore = 고른 노드에서 뿜어져 나와 노드 곁에 떠 있는 판(위치는 placeCard()가 매 프레임 정한다) */
+[data-card=glass] #card{border:0;border-radius:26px;padding:14px 18px 12px;color:var(--ink);
+  background:linear-gradient(180deg,var(--gloss,rgba(255,255,255,.6)) 0,rgba(255,255,255,.1) 46%,rgba(255,255,255,0) 50%),var(--cardbg);
+  -webkit-backdrop-filter:blur(18px) saturate(1.7);backdrop-filter:blur(18px) saturate(1.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 0 1px rgba(255,255,255,.35),var(--cardglow,0 12px 30px rgba(0,60,120,.25));
+  transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none;transition:none}
+[data-card=glass] #card.on{transform:none;opacity:1;pointer-events:auto}
+[data-card=glass] #card .tg{height:22px;align-items:center;gap:6px;padding:0 10px 0 7px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.15) 50%,rgba(255,255,255,0) 52%),var(--lime);color:var(--on);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+[data-card=glass] #card .tg b{border:0;padding:0;color:inherit}[data-card=glass] #card .tg i{width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,rgba(255,255,255,.3));box-shadow:none}
+[data-card=spore] #card{left:0;top:0;right:auto;bottom:auto;margin:0;width:min(300px,calc(100vw - 24px));max-width:none;max-height:44vh;border:0;padding:13px 16px 11px;
+  border-radius:24px 30px 22px 28px;background:var(--cardbg);color:var(--ink);box-shadow:var(--cardglow,0 8px 26px rgba(0,0,0,.25));
+  transform:scale(.04);opacity:0;pointer-events:none;transition:none;transform-origin:var(--ox,50%) var(--oy,100%)}
+[data-card=spore] #card.on{transform:none;opacity:1;pointer-events:auto}
+[data-card=spore] #card .tg{height:22px;align-items:center;gap:6px;padding:0 10px 0 6px;border-radius:999px;background:var(--lime);color:var(--on)}
+[data-card=spore] #card .tg b{border:0;padding:0;color:inherit}[data-card=spore] #card .tg i{width:9px;height:9px;border-radius:50%;background:var(--on);opacity:.55;box-shadow:none}
+[data-card=spore] #cmp{bottom:auto;transform:none}
 #card{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:430px;margin-left:auto;max-height:46vh;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1.5px solid var(--lime);padding:12px 14px;transform:translateY(calc(100% + 40px));transition:transform .5s cubic-bezier(.32,.72,0,1)}
 #card.on{transform:none}
 .hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:12px/1.4 var(--mono);color:var(--dim)}
@@ -166,7 +181,7 @@ function applyTheme(){for(const k in TC)delete TC[k];Object.assign(TC,{accent:'#
   const F=THEME.fonts||{};if(F.mono)r.style.setProperty('--mono',F.mono);if(F.sans)r.style.setProperty('--sans',F.sans);
   r.style.colorScheme=THEME.scheme||'dark';r.dataset.glass=THEME.glass||'dark';
   const St=THEME.style||{};if(St.card)r.dataset.card=St.card;if(St.compass)r.dataset.compass=St.compass;
-  const cv2={cardbg:'cardBg',cardink:'cardInk',carddim:'cardDim',cardline:'cardLine',cardglow:'cardGlow',lineage:'lineage'};for(const k in cv2)if(TC[cv2[k]])r.style.setProperty('--'+k,TC[cv2[k]]);else r.style.removeProperty('--'+k)}
+  const cv2={cmpc:'compass',gloss:'gloss',cardbg:'cardBg',cardink:'cardInk',carddim:'cardDim',cardline:'cardLine',cardglow:'cardGlow',lineage:'lineage'};for(const k in cv2)if(TC[cv2[k]])r.style.setProperty('--'+k,TC[cv2[k]]);else r.style.removeProperty('--'+k)}
 applyTheme();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -258,7 +273,7 @@ function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight
 /* 카메라 */
 const cam={s:1,x:0,y:0},tc={s:1,x:0,y:0};let follow=true,moved=false;   /* moved = 사람이 직접 화면을 옮겼는지(카드 때문에 자동으로 옮긴 것은 아님) */
 function home(ns){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;(ns||N).forEach(n=>{x0=Math.min(x0,n.ax-n.bw/2);x1=Math.max(x1,n.ax-n.bw/2+n.wd);y0=Math.min(y0,n.ay-12);y1=Math.max(y1,n.ay+12)});
-  const top=Math.min(EMPH==='br'?104:64,H*.2),bot=card.classList.contains('on')?Math.min(card.offsetHeight+24,H*.5):40,side=28;
+  const top=Math.min(EMPH==='br'?104:64,H*.2),bot=card.classList.contains('on')&&STY.card!=='spore'?Math.min(card.offsetHeight+24,H*.5):40,side=28;
   const s=Math.max(.25,Math.min(ns?1:3,(W-side*2)/(x1-x0||1),(H-top-bot)/(y1-y0||1)));   /* 브랜치 하나에 맞출 때는 너무 가까이 가지 않는다 */
   return{s,x:side+((W-side*2)-(x1-x0)*s)/2-x0*s,y:top+((H-top-bot)-(y1-y0)*s)/2-y0*s}}
 function focusNodes(){const S=new Set();N.forEach(n=>{if(n.ln===FOCUS)S.add(n.i)});
@@ -281,8 +296,11 @@ function tense(t){if(!drag){TENS*=.8;return}const n=drag.n,tx=drag.tx??n.x,ty=dr
     o.fx+=(o.ax+rx/rm*k-o.x)*.06;o.fy+=(o.ay+ry/rm*k-o.y)*.06});
   if(j)E.forEach(e=>{if(e.a===n.i||e.b===n.i){const o=N[e.a===n.i?e.b:e.a];o.x+=(Math.random()-.5)*j*.6;o.y+=(Math.random()-.5)*j*.6}})}
 function step(t){
-  const ka=TENSE?.06:KA;N.forEach(n=>{n.fx=(n.ax-n.x)*ka;n.fy=(n.ay-n.y)*ka;if(!RM){n.fx+=Math.sin(t*.0009+n.i*1.7)*.012;n.fy+=Math.cos(t*.0011+n.i*2.3)*.012}});
-  E.forEach(e=>{const a=N[e.a],b=N[e.b];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;const f=(d-e.rest)*KE/d;a.fx+=dx*f;a.fy+=dy*f;b.fx-=dx*f;b.fy-=dy*f});
+  /* physics: float = 물 위에 뜬 듯 느슨한 제자리 스프링과 큰 출렁임, 끄는 점은 손가락을 늦게 따라온다.
+     viscous = 끈적한 원형질: 끄는 동안 이어진 선이 강하게 당겨져 무리가 함께 늘어나고, 놓으면 튕김 없이 천천히 스며 돌아간다 */
+  const PH=STY.physics,ka=TENSE?.06:PH==='float'?.0035:PH==='viscous'?.003:KA,wob=PH==='float'?.05:.012,ke=PH==='viscous'&&drag?KE*5:KE;
+  N.forEach(n=>{n.fx=(n.ax-n.x)*ka;n.fy=(n.ay-n.y)*ka;if(!RM){n.fx+=Math.sin(t*.0009+n.i*1.7)*wob;n.fy+=Math.cos(t*.0011+n.i*2.3)*wob}});
+  E.forEach(e=>{const a=N[e.a],b=N[e.b];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01;const f=(d-e.rest)*ke/d;a.fx+=dx*f;a.fy+=dy*f;b.fx-=dx*f;b.fy-=dy*f});
   /* 라벨끼리 밀어내기: 겹칠 수 있는 이웃만 본다. 칸 크기 = 가장 큰 반지름의 2배, 자기 칸과 주변 8칸 */
   const G=new Map();N.forEach(n=>{n.cx=n.x-n.bw/2+n.wd/2;n.r=Math.max(n.wd,n.h)/2+5;const key=Math.floor(n.cx/CELL)*65536+Math.floor(n.y/CELL);
     const l=G.get(key);if(l)l.push(n);else G.set(key,[n])});
@@ -290,7 +308,8 @@ function step(t){
     for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const l=G.get((gx+ox)*65536+gy+oy);if(!l)continue;
       for(const b of l){if(b.i<=a.i)continue;let dx=b.cx-a.cx,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,o=a.r+b.r-d;
         if(o>0){const f=o*REP/d;a.fx-=dx*f;a.fy-=dy*f;b.fx+=dx*f;b.fy+=dy*f}}}});
-  if(TENSE)tense(t);const dmp=TENSE?.84:DAMP;N.forEach(n=>{if(drag&&drag.n===n){n.vx=n.vy=0;return}n.vx=(n.vx+n.fx)*dmp;n.vy=(n.vy+n.fy)*dmp;n.x+=n.vx;n.y+=n.vy})}
+  if(TENSE)tense(t);else if(drag&&drag.tx!=null&&(PH==='float'||PH==='viscous')){const k=PH==='float'?.16:.5;drag.n.x+=(drag.tx-drag.n.x)*k;drag.n.y+=(drag.ty-drag.n.y)*k}
+  const dmp=TENSE?.84:PH==='float'?.94:PH==='viscous'?.8:DAMP;N.forEach(n=>{if(drag&&drag.n===n){n.vx=n.vy=0;return}n.vx=(n.vx+n.fx)*dmp;n.vy=(n.vy+n.fy)*dmp;n.x+=n.vx;n.y+=n.vy})}
 
 /* 갈라짐·병합: 줄기의 흐름을 이어받는 3차 곡선.
    갈라짐 = 부모가 걸어온 방향으로 나와서 자식의 걸음 방향으로 들어간다. 가늘게 시작해 굵어진다(뻗어 나옴).
@@ -341,6 +360,16 @@ function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 �
     const solid=br&&mine,lit=(!sel||e.a===sel.i||e.b===sel.i)&&(!br||mine),foc=sel&&(e.a===sel.i||e.b===sel.i);
     const ta=lit?1:.22;e.al=e.al==null?ta:e.al+(ta-e.al)*ease;ctx.globalAlpha=e.al;
     const col=laneColor(e.git===2?a.ln:b.ln),wmul=br&&FOCUS!=null&&mine?1.6:1;ctx.strokeStyle=col;ctx.fillStyle=col;
+    if(!br&&(STY.edge==='tube'||STY.edge==='hypha')){const cv=e.git===2||e.fork;let pts,cum;
+      if(STY.edge==='hypha'){[pts,cum]=curve(e,a,b);const L=cum[cum.length-1],sw=RM?0:Math.sin(t*.0009+e.b*1.3)*Math.min(6,L*.06);
+        const nx=(a.y-b.y)/(L||1),ny=(b.x-a.x)/(L||1);pts=pts.map((q,j)=>{const u=j/(pts.length-1),k=Math.sin(u*Math.PI)*sw;return[q[0]+nx*k,q[1]+ny*k]})}
+      else if(cv)[pts,cum]=curve(e,a,b);else{pts=[[a.x,a.y],[b.x,b.y]];cum=[0,Math.hypot(b.x-a.x,b.y-a.y)]}
+      e.poly=pts;ctx.lineCap='round';ctx.lineJoin='round';
+      if(STY.edge==='hypha'){/* 균사: 부모 쪽이 굵고 자식 쪽으로 가늘어진다 */const S=pts.length-1;ctx.globalAlpha=e.al*(TC.edgeAlpha??.7);
+        for(let j=1;j<=S;j++){ctx.lineWidth=px*((cv?1.6:2.2)-(cv?1:1.4)*(j/S));ctx.beginPath();ctx.moveTo(pts[j-1][0],pts[j-1][1]);ctx.lineTo(pts[j][0],pts[j][1]);ctx.stroke()}return}
+      /* 관: 반투명한 굵은 선 위에 가는 흰 광택 */
+      ctx.globalAlpha=e.al*(TC.edgeAlpha??.45);ctx.lineWidth=(cv?2:2.6)*px;ctx.beginPath();pts.forEach((q,j)=>j?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke();
+      ctx.globalAlpha=e.al*.75;ctx.strokeStyle=TC.shine||'#fff';ctx.lineWidth=.7*px;ctx.beginPath();pts.forEach((q,j)=>j?ctx.lineTo(q[0]-.5*px,q[1]-.5*px):ctx.moveTo(q[0]-.5*px,q[1]-.5*px));ctx.stroke();return}
     if((e.git===2||e.fork)&&STY.fork==='arrow'&&!br){const [pts,cum]=curve(e,a,b);e.poly=pts;ctx.globalAlpha=e.al*(TC.forkAlpha??.45);ctx.strokeStyle=TC.fork||col;
       return arrowLine(pts,cum,.9*px,7*px,9*px,7.5*px,e,px)}
     if(e.git===2||e.fork)return flow(e,a,b,t,px,solid,wmul);
@@ -352,7 +381,17 @@ function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 �
     for(let s0=0;s0<d;s0+=st){const s1=Math.min(d,s0+(solid?st:on)),m=(s0+s1)/2;ctx.globalAlpha=e.al*gapA(e,a.x+ux*m,a.y+uy*m,px);
       ctx.beginPath();ctx.moveTo(a.x+ux*s0,a.y+uy*s0);ctx.lineTo(a.x+ux*s1,a.y+uy*s1);ctx.stroke()}});
   ctx.setLineDash([]);ctx.strokeStyle=TC.lineage||TC.accent;ctx.lineWidth=1.6*px;
-  if(STY.lineage==='arrow'){ctx.save();if(TC.lineageGlow){ctx.shadowColor=TC.lineage;ctx.shadowBlur=TC.lineageGlow*DPR}
+  if(STY.lineage==='tube'||STY.lineage==='vein'){ctx.save();ctx.lineCap='round';ctx.lineJoin='round';const rot=(x,y,r)=>[x*Math.cos(r)-y*Math.sin(r),x*Math.sin(r)+y*Math.cos(r)];
+    LN.forEach(([p,i])=>{const A=N[p],B=N[i],d=Math.hypot(B.x-A.x,B.y-A.y),k=d*.38,ta=rot(A.ux,A.uy,-.25),tb=rot(B.ux,B.uy,.25);
+      let [pts]=bez([A.x,A.y,A.x+ta[0]*k,A.y+ta[1]*k,B.x-tb[0]*k,B.y-tb[1]*k,B.x,B.y],32);const al=!sel||sel.i===p||sel.i===i||EMPH!=='ver'?1:.25,S=pts.length-1;
+      if(STY.lineage==='vein'){/* 잎맥: 굵게 시작해 가늘어지고 천천히 숨 쉬듯 흔들린다 */const sw=RM?0:Math.sin(t*.0007+i)*Math.min(8,d*.05),nx=(A.y-B.y)/(d||1),ny=(B.x-A.x)/(d||1);
+        pts=pts.map((q,j)=>{const u=j/S,kk=Math.sin(u*Math.PI)*sw;return[q[0]+nx*kk,q[1]+ny*kk]});ctx.strokeStyle=TC.lineage||TC.accent;ctx.globalAlpha=al;
+        for(let j=1;j<=S;j++){ctx.lineWidth=px*(4.2-2.8*j/S);ctx.beginPath();ctx.moveTo(pts[j-1][0],pts[j-1][1]);ctx.lineTo(pts[j][0],pts[j][1]);ctx.stroke()}return}
+      const path=()=>{ctx.beginPath();pts.forEach((q,j)=>j?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]))};
+      ctx.globalAlpha=al*.55;ctx.strokeStyle=TC.lineage||TC.accent;ctx.lineWidth=5*px;path();ctx.stroke();
+      ctx.globalAlpha=al;ctx.lineWidth=2.2*px;path();ctx.stroke();ctx.globalAlpha=al*.9;ctx.strokeStyle=TC.shine||'#fff';ctx.lineWidth=.9*px;
+      ctx.beginPath();pts.forEach((q,j)=>j?ctx.lineTo(q[0]-1.2*px,q[1]-1.2*px):ctx.moveTo(q[0]-1.2*px,q[1]-1.2*px));ctx.stroke()});ctx.restore()}
+  else if(STY.lineage==='arrow'){ctx.save();if(TC.lineageGlow){ctx.shadowColor=TC.lineage;ctx.shadowBlur=TC.lineageGlow*DPR}
     /* 앞 버전이 뻗어 온 방향으로 나와서 뒤 버전이 뻗은 방향으로 들어간다(살짝 휘게 0.32라디안 비튼다) */
     const rot=(x,y,r)=>[x*Math.cos(r)-y*Math.sin(r),x*Math.sin(r)+y*Math.cos(r)];
     LN.forEach(([p,i])=>{const A=N[p],B=N[i],d=Math.hypot(B.x-A.x,B.y-A.y),k=d*.42,ta=rot(A.ux,A.uy,-.32),tb=rot(B.ux,B.uy,.32);
@@ -363,6 +402,17 @@ function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 �
   ctx.setLineDash([]);ctx.font=FONT;ctx.textBaseline='middle';
   const dimN=n=>(near&&!near.has(n.i))||(EMPH==='br'&&FOCUS!=null&&n.ln!==FOCUS);
   N.forEach(n=>{const ta=dimN(n)?.3:1;n.al+=(ta-n.al)*ease;ctx.globalAlpha=n.al;const x=n.x-n.bw/2,y=n.y-n.h/2;
+    if(STY.node==='bubble'||STY.node==='cell'){const on=n===sel,col=n.tagged?(TC.lineage||TC.accent):laneColor(n.ln),blink=n===last&&!RM&&Math.floor(t/550)%2;
+      let r=n.tagged?6.4:n.c.kind==='major'?4.4:3.4;if(STY.node==='cell'&&!RM)r*=1+.07*Math.sin(t*.002+n.i*1.9);ctx.globalAlpha=n.al*(blink?.35:1);
+      if(STY.node==='bubble'){/* 유리 구슬: 빛을 받은 쪽이 밝은 방사형 그라디언트 + 흰 광택 점 */
+        if(n.c.kind==='docs'&&!n.tagged){ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(n.x,n.y,r,0,6.2832);ctx.stroke()}
+        else{const g=ctx.createRadialGradient(n.x-r*.35,n.y-r*.4,r*.1,n.x,n.y,r);g.addColorStop(0,TC.shine||'#fff');g.addColorStop(.35,col);g.addColorStop(1,TC.bubbleEdge||col);ctx.fillStyle=g;ctx.beginPath();ctx.arc(n.x,n.y,r,0,6.2832);ctx.fill()}
+        ctx.fillStyle=TC.shine||'#fff';ctx.globalAlpha*=.85;ctx.beginPath();ctx.ellipse(n.x-r*.32,n.y-r*.45,r*.38,r*.22,-.5,0,6.2832);ctx.fill()}
+      else{/* 세포: 일렁이는 막 + 핵 */const k=10,ph=t*.0012+n.i;ctx.beginPath();for(let j=0;j<=k;j++){const a2=j/k*6.2832,rr=r*(1+(RM?0:.12*Math.sin(a2*3+ph)));j?ctx.lineTo(n.x+Math.cos(a2)*rr,n.y+Math.sin(a2)*rr):ctx.moveTo(n.x+Math.cos(a2)*rr,n.y+Math.sin(a2)*rr)}ctx.closePath();
+        ctx.fillStyle=col;const ba=ctx.globalAlpha;ctx.globalAlpha=ba*(n.c.kind==='docs'?.08:.3);ctx.fill();ctx.globalAlpha=ba;ctx.strokeStyle=col;ctx.lineWidth=1.1;ctx.stroke();
+        ctx.beginPath();ctx.arc(n.x+r*.15,n.y-r*.1,r*.36,0,6.2832);ctx.fill()}
+      if(on){ctx.globalAlpha=n.al;ctx.strokeStyle=TC.accent;ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(n.x,n.y,r+3.5,0,6.2832);ctx.stroke()}
+      if(n.tagged){ctx.globalAlpha=n.al;ctx.fillStyle=on?TC.accent:(TC.verInk||TC.ink);ctx.fillText(n.c.tag,x+n.bw+4,n.y+.5)}return}
     if(STY.node==='dot'){const on=n===sel,col=laneColor(n.ln);
       if(!n.tagged){const r=n.c.kind==='major'?3.6:2.8;ctx.globalAlpha=n.al*(n.c.kind==='patch'?.6:.85);ctx.fillStyle=ctx.strokeStyle=col;ctx.beginPath();ctx.arc(n.x,n.y,r,0,6.2832);
         if(n.c.kind==='docs'){ctx.lineWidth=1.3;ctx.stroke()}else ctx.fill();
@@ -379,6 +429,10 @@ function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 �
     const blink=n===last&&!RM&&Math.floor(t/550)%2;ctx.globalAlpha*=blink?.25:1;
     if(n.c.kind==='patch')hatch(x+.9,y+.9,n.bw-1.8,n.h-1.8,1.4);else{ctx.fillStyle=TC.accent;ctx.fillRect(x,y,n.bw,n.h)}
     ctx.globalAlpha=n.al;ctx.fillStyle=on?TC.onAccent:TC.ink;ctx.fillText(n.c.tag,x+n.bw+7,n.y+.5)});
+  /* spore 카드: 노드에서 카드까지 가늘어지는 줄기(카드가 노드에서 뿜어져 나온 자리) */
+  if(STY.card==='spore'&&sel&&card.classList.contains('on')){const r=card.getBoundingClientRect(),sx=sel.x,sy=sel.y,[c0x,c0y]=toW(Math.max(r.left+24,Math.min(r.right-24,sel.x*cam.s+cam.x)),r.top>sel.y*cam.s+cam.y?r.top+2:r.bottom-2);
+    ctx.save();ctx.globalAlpha=.9;ctx.strokeStyle=TC.cardBg||TC.accent;ctx.lineCap='round';const S=16,mx=(sx+c0x)/2+(RM?0:Math.sin(t*.002)*6*px),my=(sy+c0y)/2;
+    for(let j=1;j<=S;j++){const u0=(j-1)/S,u1=j/S,q=u=>[(1-u)*(1-u)*sx+2*(1-u)*u*mx+u*u*c0x,(1-u)*(1-u)*sy+2*(1-u)*u*my+u*u*c0y],a0=q(u0),a1=q(u1);ctx.lineWidth=px*(1.2+9*u1*u1);ctx.beginPath();ctx.moveTo(a0[0],a0[1]);ctx.lineTo(a1[0],a1[1]);ctx.stroke()}ctx.restore()}
   /* 브랜치 이름: 브랜치마다 마지막 커밋 오른쪽에 그 브랜치 색으로. 브랜치가 하나뿐이면 생략 */
   if(LANES.length>1){ctx.font=LFONT;tip.forEach((n,l)=>{const nm=LANES[l]&&LANES[l].name;if(!nm)return;ctx.globalAlpha=n.al;
     ctx.fillStyle=laneColor(l);ctx.fillText(nm,n.x-n.bw/2+n.wd+6,n.y+.5)})}
@@ -423,7 +477,27 @@ function discBG(B){const c=$('bg'),g=c.getContext('2d');if(!g)return null;let d=
         g.fillStyle=gd;g.beginPath();g.arc(0,0,R+(B.glow||0),0,6.2832);g.fill();g.restore()});
       if(B.veil){const cx=(x0+x1)/2,cy=(y0+y1)/2,rr=Math.hypot(x1-x0,y1-y0)*.62,vg=g.createRadialGradient(cx,cy,rr*.35,cx,cy,rr*1.25);
         vg.addColorStop(0,B.veilColor||'rgba(236,236,236,'+B.veil+')');vg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=vg;g.fillRect(0,0,W,H)}}}}
-const makeBG=()=>{const B=THEME.background||{};if(B.type==='discs')return discBG(B);if(B.type!=='silk')return null;const c=$('bg');let gl=null;try{gl=c.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false})}catch(_){}
+/* 배경 "aero": 위아래 그라디언트 하늘, 천천히 흐르는 흰 빛 띠 두 줄, 아래에서 떠오르는 비눗방울. 지도를 옮기면 느리게 따라온다(시차) */
+function aeroBG(B){const c=$('bg'),g=c.getContext('2d');if(!g)return null;let d=1;const size=()=>{d=Math.min(2,devicePixelRatio||1);c.width=Math.round(innerWidth*d);c.height=Math.round(innerHeight*d)};size();addEventListener('resize',size);
+  const Q=[...Array(B.count||16)].map((_,i)=>({x:Math.random(),y:Math.random(),r:6+Math.random()*26,v:.012+Math.random()*.03,ph:i*1.7}));
+  return{draw(t,dt){const W=innerWidth,H=innerHeight,h=home(),ox=(cam.x-h.x)*.15,oy=(cam.y-h.y)*.15;g.setTransform(d,0,0,d,0,0);
+    const gr=g.createLinearGradient(0,0,0,H);(B.stops||[[0,'#bfe8ff'],[1,'#e8fff0']]).forEach(([o,cl])=>gr.addColorStop(o,cl));g.fillStyle=gr;g.fillRect(0,0,W,H);
+    const sun=g.createRadialGradient(W*.15,H*.05,0,W*.15,H*.05,Math.max(W,H)*.6);sun.addColorStop(0,B.glare||'rgba(255,255,255,.75)');sun.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=sun;g.fillRect(0,0,W,H);
+    const tt=RM?0:t/1000;g.lineCap='round';for(let k=0;k<2;k++){g.strokeStyle=B.ribbon||'rgba(255,255,255,.35)';g.lineWidth=(k?36:70)*Math.min(1.6,W/390);g.globalAlpha=k?.5:.35;g.beginPath();
+      for(let x=-40;x<=W+40;x+=20){const y=H*(.62+k*.1)+Math.sin(x/W*3.1+tt*.12+k*1.7)*H*.06+oy*.5;x===-40?g.moveTo(x+ox*.3,y):g.lineTo(x+ox*.3,y)}g.stroke()}g.globalAlpha=1;
+    Q.forEach(b=>{if(!RM){b.y-=b.v*dt/1000;if(b.y<-.1){b.y=1.1;b.x=Math.random()}}const x=b.x*W+Math.sin(tt*.6+b.ph)*10+ox*(.4+b.r/40),y=b.y*H+oy*(.4+b.r/40),r=b.r*Math.min(1.6,W/390);
+      const rg=g.createRadialGradient(x,y,r*.55,x,y,r);rg.addColorStop(0,'rgba(255,255,255,0)');rg.addColorStop(.85,B.rim||'rgba(255,255,255,.28)');rg.addColorStop(1,'rgba(255,255,255,.6)');g.fillStyle=rg;g.beginPath();g.arc(x,y,r,0,6.2832);g.fill();
+      g.fillStyle='rgba(255,255,255,.7)';g.beginPath();g.ellipse(x-r*.38,y-r*.42,r*.26,r*.14,-.6,0,6.2832);g.fill()})}}}
+/* 배경 "cells": 큰 세포 몇 개가 천천히 떠다니며 막이 일렁인다. 안에는 작은 소기관 점. 지도를 따라 시차로 움직인다 */
+function cellsBG(B){const c=$('bg'),g=c.getContext('2d');if(!g)return null;let d=1;const size=()=>{d=Math.min(2,devicePixelRatio||1);c.width=Math.round(innerWidth*d);c.height=Math.round(innerHeight*d)};size();addEventListener('resize',size);
+  const L=[...Array(B.count||7)].map((_,i)=>({x:Math.random(),y:Math.random(),r:60+Math.random()*120,ph:i*2.1,z:.3+Math.random()*.6,o:[...Array(5)].map(()=>[Math.random()*6.28,Math.random()*.7])}));
+  return{draw(t){const W=innerWidth,H=innerHeight,h=home(),ox=cam.x-h.x,oy=cam.y-h.y,tt=RM?0:t/1000,k=Math.min(1.8,Math.max(1,Math.min(W,H)/390));g.setTransform(d,0,0,d,0,0);
+    const gr=g.createRadialGradient(W*.5,H*.45,0,W*.5,H*.45,Math.hypot(W,H)*.7);(B.stops||[[0,'#f3efe2'],[1,'#e2dccb']]).forEach(([o,cl])=>gr.addColorStop(o,cl));g.fillStyle=gr;g.fillRect(0,0,W,H);
+    L.forEach((q,i)=>{const cx=q.x*W+Math.sin(tt*.05+q.ph)*30+ox*q.z*.3,cy=q.y*H+Math.cos(tt*.04+q.ph)*24+oy*q.z*.3,R=q.r*k;g.beginPath();
+      for(let j=0;j<=36;j++){const a=j/36*6.2832,rr=R*(1+.06*Math.sin(a*3+tt*.4+q.ph)+.04*Math.sin(a*5-tt*.3));j?g.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr):g.moveTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}g.closePath();
+      g.fillStyle=B.fill||'rgba(120,150,90,.07)';g.fill();g.strokeStyle=B.membrane||'rgba(90,120,70,.18)';g.lineWidth=2;g.stroke();
+      g.fillStyle=B.organelle||'rgba(90,120,70,.16)';q.o.forEach(([a,u],m)=>{g.beginPath();g.arc(cx+Math.cos(a+tt*.03)*R*u,cy+Math.sin(a+tt*.03)*R*u,(m?3:R*.18)*(m?k:1),0,6.2832);g.fill()})})}}}
+const makeBG=()=>{const B=THEME.background||{};if(B.type==='discs')return discBG(B);if(B.type==='aero')return aeroBG(B);if(B.type==='cells')return cellsBG(B);if(B.type!=='silk')return null;const c=$('bg');let gl=null;try{gl=c.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false})}catch(_){}
   if(!gl)return null;
   const vs='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const fs=`#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -478,7 +552,7 @@ function frame(t){const dt=Math.min(64,lastT?t-lastT:16);lastT=t;
   if(zt){const k=RM?1:1-Math.exp(-dt/75);cam.s+=(zt.s-cam.s)*k;if(Math.abs(zt.s-cam.s)<1e-4*zt.s){cam.s=zt.s}cam.x=zt.px-zt.wx*cam.s;cam.y=zt.py-zt.wy*cam.s;if(cam.s===zt.s)zt=null}
   if(inert.x||inert.y){cam.x+=inert.x*dt;cam.y+=inert.y*dt;const f=Math.exp(-dt/260);inert.x*=f;inert.y*=f;if(Math.hypot(inert.x,inert.y)<.008)inert.x=inert.y=0}
   acc+=dt;let k=0;while(acc>=TICK&&k<5){step(t);acc-=TICK;k++}if(k===5)acc=0;
-  draw(t,dt);if(BG)BG.draw(t,dt);
+  draw(t,dt);if(BG)BG.draw(t,dt);if(sel&&STY.card==='spore'&&card.classList.contains('on'))placeCard();
   const h=home(),now=Math.abs(cam.s-h.s)<.015*h.s&&Math.abs(cam.x-h.x)<6&&Math.abs(cam.y-h.y)<6;
   /* 기준 화면 버튼: 사람이 직접 옮긴 뒤 화면이 거의 멈춰 0.3초 지나면 나타나고, 한 번 나타나면 기준 화면으로 돌아갈 때까지 머문다(깜빡임 방지) */
   const sp=(Math.hypot(cam.x-pcx,cam.y-pcy)+Math.abs(cam.s/pcs-1)*400)/Math.max(1,dt);pcx=cam.x;pcy=cam.y;pcs=cam.s;
@@ -522,13 +596,29 @@ const card=$('card');
    bump = 열린 채 다른 커밋을 고를 때: 같은 축으로 가볍게 한 번 튕긴다.
    close = 닫을 때: 빠르게 눕는다. 움직임 줄이기면 동작 없이 정지 상태만 바뀐다 */
 let cardAnim=null;
-function cardMotion(kind){if(STY.card!=='neon'||RM||!card.animate)return;if(cardAnim){cardAnim.cancel();cardAnim=null}
+/* glass: 아래에서 떠올라 살짝 넘쳤다 가라앉는다 / 바꿀 때 물결처럼 한 번 출렁 / 닫을 때 가라앉는다.
+   spore: 노드 자리(transform-origin)에서 부풀어 나와 살짝 넘친 뒤 자리 잡는다 / 바꿀 때 새 노드에서 다시 뿜어져 나온다 / 닫을 때 노드로 빨려 들어간다 */
+const MOTION={glass:{open:[[{transform:'translateY(90px) scale(.96)',opacity:0},{transform:'translateY(-8px) scale(1.01)',opacity:1,offset:.65},{transform:'none',opacity:1}],620,'cubic-bezier(.2,.8,.3,1)'],
+    bump:[[{transform:'none'},{transform:'translateY(4px) scale(.985,1.015)',offset:.35},{transform:'translateY(-3px) scale(1.01,.99)',offset:.7},{transform:'none'}],480,'ease-in-out'],
+    close:[[{transform:'none',opacity:1},{transform:'translateY(70px) scale(.97)',opacity:0}],260,'cubic-bezier(.4,0,1,1)']},
+  spore:{open:[[{transform:'scale(.04)',opacity:0,borderRadius:'50%'},{transform:'scale(1.06)',opacity:1,offset:.6},{transform:'scale(.98)',offset:.82},{transform:'none',opacity:1}],560,'cubic-bezier(.3,.9,.4,1)'],
+    close:[[{transform:'none',opacity:1},{transform:'scale(.04)',opacity:0,borderRadius:'50%'}],240,'cubic-bezier(.5,0,1,1)']}};
+MOTION.spore.bump=MOTION.spore.open;
+function cardMotion(kind){if(!card.animate||RM)return;if(STY.card!=='neon'){const m=MOTION[STY.card]&&MOTION[STY.card][kind];if(!m)return;if(cardAnim){cardAnim.cancel();cardAnim=null}
+    const a=card.animate(m[0],{duration:m[1],easing:m[2]});cardAnim=a;a.onfinish=a.oncancel=()=>{if(cardAnim===a)cardAnim=null};return}
+  if(cardAnim){cardAnim.cancel();cardAnim=null}
   const R=d=>'perspective(900px) rotateX('+d+'deg)';
   const K={open:[{transform:R(810),opacity:0},{opacity:1,offset:.12},{transform:R(0),opacity:1}],
     bump:[{transform:R(0)},{transform:R(-16),offset:.3},{transform:R(7),offset:.58},{transform:R(-2),offset:.8},{transform:R(0)}],
     close:[{transform:R(0),opacity:1},{transform:R(90),opacity:0}]}[kind];
   const [ms,ez]={open:[800,'cubic-bezier(.16,.84,.3,1)'],bump:[500,'cubic-bezier(.3,.7,.4,1)'],close:[240,'cubic-bezier(.4,0,1,1)']}[kind];
   const a=card.animate(K,{duration:ms,easing:ez});cardAnim=a;a.onfinish=a.oncancel=()=>{if(cardAnim===a)cardAnim=null}}
+/* spore 카드 자리: 노드 위(자리가 없으면 아래)에 띄우고, 노드 쪽으로 조금 치우친다. 변형 기준점은 노드 위치라서 노드에서 뿜어져 나오고 노드로 들어간다.
+   나침반은 카드 바깥 왼쪽 위(카드가 노드 아래면 카드 왼쪽 아래)에 붙는다 */
+function placeCard(){if(STY.card!=='spore'||!sel)return;const w=card.offsetWidth,h=card.offsetHeight,sx=sel.x*cam.s+cam.x,sy=sel.y*cam.s+cam.y,gap=30;
+  const above=sy-gap-h>(EMPH==='br'?104:64);let top=above?sy-gap-h:sy+gap;top=Math.max(8,Math.min(H-h-8,top));const left=Math.max(12,Math.min(W-w-12,sx-w*.3));
+  card.style.left=left+'px';card.style.top=top+'px';card.style.setProperty('--ox',(sx-left).toFixed(0)+'px');card.style.setProperty('--oy',(sy-top).toFixed(0)+'px');
+  cmp.style.left=left+'px';cmp.style.top=(above?top-138:top+h+6)+'px'}
 function select(n){const was=card.classList.contains('on'),before=sel;sel=n;
   if(!n){compass(null);if(was){card.classList.remove('on');cardMotion('close')}return}
   if(!was)queueMicrotask(()=>cardMotion('open'));else if(n!==before)cardMotion('bump');
@@ -538,7 +628,8 @@ function select(n){const was=card.classList.contains('on'),before=sel;sel=n;
     <div class="ft"><span><span class="add">+${c.add}</span> <span class="del">−${c.del}</span></span>${c.tag&&c.size!=null?`<span>${KB(c.size)}${ds?` (${ds>0?'+':'−'}${KB(Math.abs(ds))})`:''}</span>`:''}</div>
     <button class="fx" aria-expanded="false">[+] 바뀐 파일 ${c.files.length}</button><div class="fl">${c.files.map((f,k)=>{const fm=Math.max(1,...c.files.map(g=>g.a+g.d)),why=f.k!=null?'':WHY[f.why||'none'];
       return `<button class="fr" data-k="${k}"${why?' disabled':''}><code>${esc(f.p)}</code><span class="n"><span class="add">+${f.a}</span> <span class="del">−${f.d}</span></span><i><b style="width:${(f.a/fm*100).toFixed(1)}%"></b><s style="width:${(f.d/fm*100).toFixed(1)}%"></s></i><em>${why?esc(why):'›'}</em></button>`}).join('')}</div>`;
-  card.scrollTop=0;card.classList.add('on');pin();compass(n,was?0:200);
+  card.scrollTop=0;card.classList.add('on');placeCard();pin();compass(n,was?0:200);
+  if(STY.card==='spore'){const sx=n.x*cam.s+cam.x,sy=n.y*cam.s+cam.y;if(sx<50||sx>W-50||sy<110||sy>H-60){tc.s=cam.s;tc.x=W/2-n.x*cam.s;tc.y=H*.55-n.y*cam.s;follow=true}return}
   /* 카드가 노드를 가리면 노드를 남은 화면 가운데로 옮긴다 */
   const free=H-Math.min(card.offsetHeight+24,H*.5),sx=n.x*cam.s+cam.x,sy=n.y*cam.s+cam.y,wide=W>=760;
   const fx0=wide?0:0,fx1=wide?W-card.offsetWidth-24:W,fy1=wide?H:free-132;   /* 좁은 화면은 카드 위 나침반 자리도 뺀다 */
@@ -600,7 +691,7 @@ cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;p.
   if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down.moved=1;
   if(pinch&&P.size===2){const [a,b]=[...P.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
     moved=true;cam.s=Math.max(.2,Math.min(6,pinch.s*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));cam.x=mx-pinch.w[0]*cam.s;cam.y=my-pinch.w[1]*cam.s}
-  else if(drag){const [wx,wy]=toW(e.clientX,e.clientY),d=Math.max(1,e.timeStamp-drag.lt);drag.vx=drag.vx*.6+(wx-drag.lx)/d*.4;drag.vy=drag.vy*.6+(wy-drag.ly)/d*.4;drag.lx=wx;drag.ly=wy;drag.lt=e.timeStamp;if(TENSE){drag.tx=wx+drag.dx;drag.ty=wy+drag.dy}else{drag.n.x=wx+drag.dx;drag.n.y=wy+drag.dy}}
+  else if(drag){const [wx,wy]=toW(e.clientX,e.clientY),d=Math.max(1,e.timeStamp-drag.lt);drag.vx=drag.vx*.6+(wx-drag.lx)/d*.4;drag.vy=drag.vy*.6+(wy-drag.ly)/d*.4;drag.lx=wx;drag.ly=wy;drag.lt=e.timeStamp;if(STY.physics!=='soft'){drag.tx=wx+drag.dx;drag.ty=wy+drag.dy}else{drag.n.x=wx+drag.dx;drag.n.y=wy+drag.dy}}
   else if(pan){moved=true;const d=Math.max(1,e.timeStamp-pan.lt);pan.vx=pan.vx*.6+(e.clientX-pan.lx)/d*.4;pan.vy=pan.vy*.6+(e.clientY-pan.ly)/d*.4;pan.lx=e.clientX;pan.ly=e.clientY;pan.lt=e.timeStamp;cam.x=pan.cx+e.clientX-pan.x;cam.y=pan.cy+e.clientY-pan.y}});
 function up(e){P.delete(e.pointerId);if(down&&!down.moved&&performance.now()-down.t<400)select(down.n===sel?null:down.n);
   const fresh=o=>o&&e.timeStamp-o.lt<90;
