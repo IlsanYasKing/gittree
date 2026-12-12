@@ -141,7 +141,7 @@ const N=C.map((c,i)=>{const w=AREA.map(()=>0);c.files.forEach(f=>{if(f.r>=0)w[f.
 const LMIN=44,LMAX=150;{const us=N.filter(n=>n.p.length&&n.tot).map(n=>Math.log1p(n.tot)),u0=Math.min(...us),u1=Math.max(...us);
   N.forEach(n=>{if(n.p.length&&n.tot)n.len=LMIN+(LMAX-LMIN)*(u1>u0?(Math.log1p(n.tot)-u0)/(u1-u0):.5)})}
 N.forEach(n=>{if(n.p.length){const p=N[n.p[0]];n.ax=p.ax+n.ux*n.len;n.ay=p.ay+n.uy*n.len}});
-N.forEach(n=>{n.x=RM?n.ax:0;n.y=RM?n.ay:0});
+N.forEach(n=>{n.x=n.ax;n.y=n.ay});   /* 처음부터 제자리에서 시작한다(밀어내기는 첫 화면 전에 미리 풀어 둔다) */
 
 /* 버전 계보(semver): v2.3.1 → v2.3 → v2.0 → v1.0. 버전 모양 태그만 쓴다(생성기가 고른다) */
 const tagged=N.filter(n=>n.tagged);const byTag=Object.fromEntries(tagged.map(n=>[n.c.tag,n.i]));
@@ -378,7 +378,9 @@ mm.addEventListener('click',e=>{const u=e.target.closest('u');if(u)return jump(+
   const ls=srcEl.firstElementChild.children;const k=Math.round(q*(ls.length-1));srcEl.scrollTo({top:Math.max(0,ls[k].offsetTop-srcEl.clientHeight*.3),behavior:RM?'auto':'smooth'})});
 $('cc').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(codeText);$('cc').textContent='복사됨'}catch(_){$('cc').textContent='복사 안 됨'}});
 function hit(wx,wy){for(let k=N.length-1;k>=0;k--){const n=N[k],pad=n.tagged?4:9;const x=n.x-n.bw/2;
-  if(wx>=x-pad&&wx<=x+n.wd+pad&&wy>=n.y-n.h/2-pad&&wy<=n.y+n.h/2+pad)return n}return null}
+  if(wx>=x-pad&&wx<=x+n.wd+pad&&wy>=n.y-n.h/2-pad&&wy<=n.y+n.h/2+pad)return n}
+  /* 상자 밖이면 손가락 크기(화면 반지름 22px) 안에서 가장 가까운 노드 */
+  let best=null,bd=22/cam.s;N.forEach(n=>{const d=Math.hypot(wx-n.x,wy-n.y);if(d<bd){bd=d;best=n}});return best}
 
 /* 입력: 한 손가락 = 노드 끌기 또는 화면 이동, 두 손가락 = 확대, 휠 = 확대, 탭 = 선택 */
 const P=new Map();let pan=null,pinch=null,down=null;
@@ -415,7 +417,7 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(code.classList.contains('on'))closeCode();else select(null)}});
 addEventListener('resize',()=>{resize();fit()});
 
-resize();measure();compass(null);fit();Object.assign(cam,tc);follow=false;requestAnimationFrame(frame);
+resize();measure();for(let k=Math.min(300,Math.ceil(60000/Math.max(1,N.length)));k--;)step(0);N.forEach(n=>{n.vx=n.vy=0});compass(null);fit();Object.assign(cam,tc);follow=false;requestAnimationFrame(frame);
 if(document.fonts)document.fonts.ready.then(()=>{measure()});
 }
 </script>
