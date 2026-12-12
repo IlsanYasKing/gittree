@@ -61,12 +61,12 @@ button{-webkit-tap-highlight-color:transparent}
 #cmp .res{stroke:var(--lime);stroke-width:1.5;fill:none}
 #cmp text.on{fill:var(--ink)}
 /* card: neon = 테두리 없는 둥근 단색 판. 카드 안 색은 모두 카드 색 한 계열(cardInk)로 바뀐다.
-   가로 중앙선을 축으로 돌며 들어와 가볍게 한 번 튕기고 멈춘다. 움직임 줄이기면 돌지 않고 나타난다 */
+   처음 열 때는 가로 중앙선을 축으로 빠르게 여러 바퀴 돌다가 튕김 없이 멈춘다. 움직임 줄이기면 돌지 않고 나타난다 */
 [data-card=neon] #card{border:0;border-radius:22px;padding:14px 18px 12px;background:var(--cardbg);color:var(--cardink);box-shadow:var(--cardglow,none);
   --lime:var(--cardink);--ink:var(--cardink);--dim:var(--carddim);--faint:var(--carddim);--doc:var(--carddim);--del:var(--cardink);--line:var(--cardline);--line2:var(--cardline);--panel:var(--cardbg);
   transform:perspective(900px) rotateX(90deg);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.4,0,1,1),opacity .18s ease .08s}
-[data-card=neon] #card.on{transform:none;opacity:1;pointer-events:auto;animation:flipin .95s cubic-bezier(.2,.75,.3,1) both}
-@keyframes flipin{0%{transform:perspective(900px) rotateX(810deg);opacity:0}12%{opacity:1}58%{transform:perspective(900px) rotateX(-22deg)}74%{transform:perspective(900px) rotateX(10deg)}88%{transform:perspective(900px) rotateX(-3deg)}100%{transform:perspective(900px) rotateX(0)}}
+[data-card=neon] #card.on{transform:none;opacity:1;pointer-events:auto;animation:flipin .8s cubic-bezier(.16,.84,.3,1) both}
+@keyframes flipin{0%{transform:perspective(900px) rotateX(810deg);opacity:0}12%{opacity:1}100%{transform:perspective(900px) rotateX(0)}}
 /* 카드가 열린 채 다른 커밋을 고르면: 같은 축으로 가볍게 한 번 튕긴다(이름이 다른 같은 동작 둘을 번갈아 써서 매번 다시 시작) */
 @keyframes bumpA{0%{transform:perspective(900px) rotateX(0)}30%{transform:perspective(900px) rotateX(-16deg)}58%{transform:perspective(900px) rotateX(7deg)}80%{transform:perspective(900px) rotateX(-2deg)}100%{transform:perspective(900px) rotateX(0)}}
 @keyframes bumpB{0%{transform:perspective(900px) rotateX(0)}30%{transform:perspective(900px) rotateX(-16deg)}58%{transform:perspective(900px) rotateX(7deg)}80%{transform:perspective(900px) rotateX(-2deg)}100%{transform:perspective(900px) rotateX(0)}}
@@ -159,24 +159,32 @@ const DATA=/*DATA*/{},THEME0=/*THEME*/{};
 const DARKQ=matchMedia('(prefers-color-scheme:dark)');
 /* 주소의 #mode=light|dark가 있으면 기기 설정보다 우선한다(개발용 전환 버튼이 쓴다) */
 const MODEQ=(location.hash.match(/mode=(light|dark)/)||[])[1];
-const THEME=THEME0.modes?Object.assign({},THEME0,THEME0.modes[MODEQ||(DARKQ.matches?'dark':'light')]||{}):THEME0;
-if(THEME0.modes&&!MODEQ&&DARKQ.addEventListener)DARKQ.addEventListener('change',()=>location.reload());
+let MODE=MODEQ||(DARKQ.matches?'dark':'light');
+const pickTheme=m=>THEME0.modes?Object.assign({},THEME0,THEME0.modes[m]||{}):THEME0;
+let THEME=pickTheme(MODE);
+/* 모드 바꾸기: 페이지를 다시 열지 않고 색·CSS 변수·브랜치 색·배경을 그 자리에서 바꾼다 */
+function setMode(m){if(!THEME0.modes||m===MODE)return;MODE=m;THEME=pickTheme(m);applyTheme();LC.splice(0,LC.length,...(THEME.colors&&THEME.colors.lanes||LC));BG=makeBG();
+  const d=document.getElementById('devmode');d.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m))}
+if(THEME0.modes&&!MODEQ&&DARKQ.addEventListener)DARKQ.addEventListener('change',()=>{if(!devPicked)setMode(DARKQ.matches?'dark':'light')});
+let devPicked=!!MODEQ;
 /* 그리는 방식(슬롯): 테마가 슬롯마다 내장 구현 하나를 고른다. 의미(무엇이 계보이고 무엇이 부모 연결인지)는 슬롯과 무관하게 같다.
    edge: dash = 점선 | beads = 흐르는 구슬 사슬. lineage: line = 직선 | arrow = 곡선 화살표.
    fork: curve = 굵기가 변하는 곡선 | arrow = 가는 곡선 화살표. node: block = 블록·테두리 라벨 | dot = 점·원반.
    label: box = 테두리 상자 | dotmatrix = 점 글자 */
 const STY=Object.assign({edge:'dash',lineage:'line',fork:'curve',node:'block',label:'box',card:'box',compass:'tab',physics:'soft'},THEME.style||{});
-/* 개발용 밝음·어두움 전환(생성기 --dev): 주소의 #mode를 바꿔 다시 연다 */
-if(DATA.meta&&DATA.meta.dev&&THEME0.modes){const d=document.getElementById('devmode'),cur=MODEQ||(DARKQ.matches?'dark':'light');d.hidden=false;
-  d.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===cur);b.onclick=()=>{location.hash='mode='+b.dataset.v;location.reload()}})}
-const C=DATA.commits||[],TC=Object.assign({accent:'#c5f23a',onAccent:'#000',ink:'#eef6dc',doc:'#5e6649',node:'#000'},THEME.colors||{});
+/* 개발용 밝음·어두움 전환(생성기 --dev): 누르면 그 자리에서 바뀌고, 이후 기기 설정 변화는 따르지 않는다 */
+if(DATA.meta&&DATA.meta.dev&&THEME0.modes){const d=document.getElementById('devmode');d.hidden=false;
+  d.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===MODE);b.onclick=()=>{devPicked=true;setMode(b.dataset.v)}})}
+const C=DATA.commits||[],TC={};
 /* 테마 → CSS 변수 */
-{const r=document.documentElement,v={lime:'accent',on:'onAccent',ink:'ink',dim:'dim',faint:'faint',doc:'doc',del:'del',panel:'panel',line:'line',line2:'line2',axis:'axis',sheet:'sheet',code:'code',addbg:'addBg',delbg:'delBg',delink:'delInk',page:'page',glow:'glow'};
-  for(const k in v)if(TC[v[k]])r.style.setProperty('--'+k,TC[v[k]]);
+function applyTheme(){for(const k in TC)delete TC[k];Object.assign(TC,{accent:'#c5f23a',onAccent:'#000',ink:'#eef6dc',doc:'#5e6649',node:'#000'},THEME.colors||{});
+  const r=document.documentElement,v={lime:'accent',on:'onAccent',ink:'ink',dim:'dim',faint:'faint',doc:'doc',del:'del',panel:'panel',line:'line',line2:'line2',axis:'axis',sheet:'sheet',code:'code',addbg:'addBg',delbg:'delBg',delink:'delInk',page:'page',glow:'glow'};
+  for(const k in v)if(TC[v[k]])r.style.setProperty('--'+k,TC[v[k]]);else r.style.removeProperty('--'+k);
   const F=THEME.fonts||{};if(F.mono)r.style.setProperty('--mono',F.mono);if(F.sans)r.style.setProperty('--sans',F.sans);
   r.style.colorScheme=THEME.scheme||'dark';r.dataset.glass=THEME.glass||'dark';
   const St=THEME.style||{};if(St.card)r.dataset.card=St.card;if(St.compass)r.dataset.compass=St.compass;
-  const cv2={cardbg:'cardBg',cardink:'cardInk',carddim:'cardDim',cardline:'cardLine',cardglow:'cardGlow',lineage:'lineage'};for(const k in cv2)if(TC[cv2[k]])r.style.setProperty('--'+k,TC[cv2[k]])}
+  const cv2={cardbg:'cardBg',cardink:'cardInk',carddim:'cardDim',cardline:'cardLine',cardglow:'cardGlow',lineage:'lineage'};for(const k in cv2)if(TC[cv2[k]])r.style.setProperty('--'+k,TC[cv2[k]]);else r.style.removeProperty('--'+k)}
+applyTheme();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KB=b=>b==null?'—':(b/1024).toFixed(b<102400?1:0)+' KB';
@@ -432,7 +440,7 @@ function discBG(B){const c=$('bg'),g=c.getContext('2d');if(!g)return null;let d=
         g.fillStyle=gd;g.beginPath();g.arc(0,0,R+(B.glow||0),0,6.2832);g.fill();g.restore()});
       if(B.veil){const cx=(x0+x1)/2,cy=(y0+y1)/2,rr=Math.hypot(x1-x0,y1-y0)*.62,vg=g.createRadialGradient(cx,cy,rr*.35,cx,cy,rr*1.25);
         vg.addColorStop(0,B.veilColor||'rgba(236,236,236,'+B.veil+')');vg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=vg;g.fillRect(0,0,W,H)}}}}
-const BG=(()=>{const B=THEME.background||{};if(B.type==='discs')return discBG(B);if(B.type!=='silk')return null;const c=$('bg');let gl=null;try{gl=c.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false})}catch(_){}
+const makeBG=()=>{const B=THEME.background||{};if(B.type==='discs')return discBG(B);if(B.type!=='silk')return null;const c=$('bg');let gl=null;try{gl=c.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false})}catch(_){}
   if(!gl)return null;
   const vs='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const fs=`#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -478,7 +486,8 @@ void main(){vec2 f=vec2(gl_FragCoord.x,uR.y-gl_FragCoord.y);float R=max(uR.x,uR.
       const px=-(cx-hx)*h.s*.3,py=-(cy-hy)*h.s*.3,z=Math.max(.6,Math.min(2.2,Math.pow(cam.s/h.s,.25)));
       const sp=Math.hypot(cam.x-lx,cam.y-ly)/Math.max(1,dt)+Math.abs(cam.s/ls-1)*40;lx=cam.x;ly=cam.y;ls=cam.s;v+=(Math.min(1.5,sp)-v)*(1-Math.exp(-dt/(sp>v?120:600)));
       gl.uniform2f(U.uR,c.width,c.height);gl.uniform1f(U.uT,RM?0:t/1000);gl.uniform1f(U.uZ,z);gl.uniform1f(U.uS,1.);
-      gl.uniform1f(U.uG,Math.max(1,d*.6));gl.uniform1f(U.uV,RM?0:v);gl.uniform2f(U.uP,px*d,py*d);gl.drawArrays(gl.TRIANGLES,0,3)}}})();
+      gl.uniform1f(U.uG,Math.max(1,d*.6));gl.uniform1f(U.uV,RM?0:v);gl.uniform2f(U.uP,px*d,py*d);gl.drawArrays(gl.TRIANGLES,0,3)}}};
+let BG=makeBG();
 let lastT=0,acc=0,zt=null;const inert={x:0,y:0},fitB=$('fit');let fitOn=false,still=0,pcx=0,pcy=0,pcs=1;
 function frame(t){const dt=Math.min(64,lastT?t-lastT:16);lastT=t;
   if(follow){const k=RM?1:1-Math.exp(-dt/110);cam.s+=(tc.s-cam.s)*k;cam.x+=(tc.x-cam.x)*k;cam.y+=(tc.y-cam.y)*k;
