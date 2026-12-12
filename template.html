@@ -120,7 +120,7 @@ const KB=b=>b==null?'—':(b/1024).toFixed(b<102400?1:0)+' KB';
 const KIND={major:'구조 개편',minor:'기능',patch:'수정',docs:'문서',other:'기타'};
 const WD=['일','월','화','수','목','금','토'];
 const when=s=>{const t=new Date(s),p=n=>String(n).padStart(2,'0');return `${p(t.getMonth()+1)}.${p(t.getDate())} ${WD[t.getDay()]} ${p(t.getHours())}:${p(t.getMinutes())}`};
-const WHY={gen:'생성물',bin:'바이너리',big:'너무 큼',none:'코드 없음'};
+const WHY={gen:'생성물',bin:'바이너리',big:'너무 큼',off:'코드 미포함',none:'코드 없음'};
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* 변화의 방향: 생성기가 파일마다 영역 번호(r)를 붙이고, 영역마다 방향(도)을 준다. r=-1은 생성물이라 제외 */

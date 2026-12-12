@@ -1,0 +1,55 @@
+name: gittree
+description: git 커밋 기록을 탄성 트리 HTML 한 장으로 만든다
+author: IlsanYasKing
+branding:
+  icon: git-branch
+  color: green
+
+inputs:
+  path:
+    description: 그릴 저장소 경로. 전체 기록이 있어야 한다(actions/checkout에 fetch-depth 0)
+    default: .
+  config:
+    description: 설정 파일 경로. 비우면 저장소의 .gittree.json, 없으면 기본값
+    default: ''
+  theme:
+    description: 테마 이름(grain-lime, paper …) 또는 작업 폴더 기준 JSON 경로. 비우면 설정 파일의 값
+    default: ''
+  title:
+    description: 페이지 제목. 비우면 설정 파일의 값, 없으면 저장소 이름
+    default: ''
+  include-code:
+    description: 커밋마다 바뀐 코드 조각을 넣을지(true/false). 끄면 트리·카드·파일 목록만 들어간다
+    default: 'true'
+  output:
+    description: 결과 HTML 경로
+    default: _gittree/index.html
+
+outputs:
+  html:
+    description: 만든 HTML의 절대 경로
+    value: ${{ steps.gen.outputs.html }}
+  commits:
+    description: 커밋 수
+    value: ${{ steps.gen.outputs.commits }}
+
+runs:
+  using: composite
+  steps:
+    - id: gen
+      shell: bash
+      env:
+        IN_PATH: ${{ inputs.path }}
+        IN_CONFIG: ${{ inputs.config }}
+        IN_THEME: ${{ inputs.theme }}
+        IN_TITLE: ${{ inputs.title }}
+        IN_CODE: ${{ inputs.include-code }}
+        IN_OUTPUT: ${{ inputs.output }}
+      run: |
+        set -euo pipefail
+        args=("$IN_PATH" -o "$IN_OUTPUT")
+        [ -n "$IN_CONFIG" ] && args+=(-c "$IN_CONFIG")
+        [ -n "$IN_THEME" ] && args+=(-t "$IN_THEME")
+        [ -n "$IN_TITLE" ] && args+=(--title "$IN_TITLE")
+        [ "$IN_CODE" = "true" ] || args+=(--no-code)
+        python3 -I "$GITHUB_ACTION_PATH/gittree.py" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

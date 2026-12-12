@@ -1,0 +1,83 @@
+# 재사용 워크플로: 전체 기록 받기 → gittree 생성 → Pages 게시(또는 실행 기록에 첨부)
+# 부르는 쪽:
+#   permissions: { contents: read, pages: write, id-token: write }
+#   jobs:
+#     tree:
+#       uses: IlsanYasKing/gittree/.github/workflows/pages.yml@v0.3
+name: gittree pages
+
+on:
+  workflow_call:
+    inputs:
+      theme:
+        type: string
+        default: ''
+      config:
+        type: string
+        default: ''
+      title:
+        type: string
+        default: ''
+      include-code:
+        type: boolean
+        default: true
+      publish:
+        description: pages(공개 주소) 또는 artifact(실행 기록에 첨부만)
+        type: string
+        default: pages
+      gittree-ref:
+        description: 쓸 gittree 버전(태그·브랜치·커밋)
+        type: string
+        default: v0.3
+    outputs:
+      page_url:
+        value: ${{ jobs.deploy.outputs.page_url }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: IlsanYasKing/gittree
+          ref: ${{ inputs.gittree-ref }}
+          path: .gittree-tool
+      - name: 공개 범위 확인
+        if: inputs.publish == 'pages' && inputs.include-code && github.event.repository.private
+        run: echo "::warning title=gittree::비공개 저장소의 코드 조각이 Pages 공개 주소로 나간다. 원하지 않으면 include-code false 또는 publish artifact로 바꾼다."
+      - id: gen
+        uses: ./.gittree-tool
+        with:
+          theme: ${{ inputs.theme }}
+          config: ${{ inputs.config }}
+          title: ${{ inputs.title }}
+          include-code: ${{ inputs.include-code }}
+          output: _gittree/index.html
+      - if: inputs.publish == 'pages'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _gittree
+      - if: inputs.publish != 'pages'
+        uses: actions/upload-artifact@v7
+        with:
+          name: gittree
+          path: _gittree/index.html
+
+  deploy:
+    if: inputs.publish == 'pages'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gittree-pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

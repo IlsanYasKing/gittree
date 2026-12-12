@@ -1,7 +1,7 @@
 """git 저장소의 커밋 기록을 탄성 트리 페이지(HTML 한 장)로 만든다.
 
 사용:
-    python3 gittree.py [저장소 경로] [-c 설정.json] [-t 테마] [-o 결과.html]
+    python3 gittree.py [저장소 경로] [-c 설정.json] [-t 테마] [-o 결과.html] [--no-code]
 
 - 설정 파일을 지정하지 않으면 저장소 안의 .gittree.json을 찾고, 없으면 기본값을 쓴다.
 - 테마는 themes/<이름>.json 또는 JSON 파일 경로. 설정의 "theme"보다 -t가 우선한다.
@@ -368,16 +368,28 @@ def main():
     ap.add_argument('-c', '--config')
     ap.add_argument('-t', '--theme')
     ap.add_argument('-o', '--out')
+    ap.add_argument('--title', help='페이지 제목(설정 파일의 title보다 우선)')
+    ap.add_argument('--no-code', action='store_true', help='코드 조각을 넣지 않는다(트리·카드·파일 목록만)')
     args = ap.parse_args()
     root = os.path.abspath(args.repo)
+    # 얕은 clone(CI 기본값)은 기록이 잘려 트리가 틀리게 나오므로 이유를 적고 멈춘다
+    if git(root, 'rev-parse', '--is-shallow-repository').strip() == b'true':
+        sys.exit('gittree: 얕은 clone이라 기록이 잘려 있다. 전체 기록이 필요하다 '
+                 '(GitHub Actions라면 actions/checkout에 fetch-depth: 0, 직접 받았다면 git fetch --unshallow).')
     cfg = dict(DEFAULTS)
     cpath = args.config or os.path.join(root, '.gittree.json')
     if os.path.exists(cpath):
         cfg.update(load_json(cpath))
     theme = load_theme(args.theme or cfg['theme'])
-    title = cfg['title'] or os.path.basename(root)
+    title = args.title or cfg['title'] or os.path.basename(root)
 
     commits, code = collect(root, cfg)
+    if args.no_code:   # 코드 보기를 끈다: 파일 목록에는 '코드 미포함'으로 표시된다
+        code = None
+        for c in commits:
+            for f in c['files']:
+                if f.pop('k', None) is not None:
+                    f['why'] = 'off'
     names, angles = assign_areas(commits, cfg)
     lanes = assign_lanes(root, commits)
     data = {'meta': {'title': title, 'areas': names, 'angles': angles, 'lanes': lanes}, 'commits': commits}
@@ -390,12 +402,18 @@ def main():
     html = (tpl.replace('{{TITLE}}', esc(title)).replace('<!--FONTS-->', fonts)
                .replace('/*THEME*/{}', js(theme)).replace('/*DATA*/{}', js(data)))
     # 코드 저장소는 압축(zlib) + base64로 넣고, 코드 보기를 처음 열 때 브라우저가 푼다
-    packed = base64.b64encode(zlib.compress(json.dumps(code, ensure_ascii=False, separators=(',', ':')).encode('utf-8'), 9)).decode()
-    html = html.replace('<!--CODE-->', f'<script type="application/octet-stream" id="code-data">{packed}</script>')
+    if code is None:
+        html = html.replace('<!--CODE-->', '')
+    else:
+        packed = base64.b64encode(zlib.compress(json.dumps(code, ensure_ascii=False, separators=(',', ':')).encode('utf-8'), 9)).decode()
+        html = html.replace('<!--CODE-->', f'<script type="application/octet-stream" id="code-data">{packed}</script>')
     out = args.out or os.path.join(root, 'docs-out', 'gittree.html')
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, 'w', encoding='utf-8') as f:
         f.write(html)
+    if os.environ.get('GITHUB_OUTPUT'):   # GitHub Actions 단계 출력
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+            f.write(f'html={os.path.abspath(out)}\ncommits={len(commits)}\n')
     print(out, len(commits), 'commits,', len(names), 'areas, theme', theme.get('name'), f'{os.path.getsize(out) / 1e6:.2f}MB')
 
 

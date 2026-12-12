@@ -1,0 +1,18 @@
+# gittree 자신의 기록을 트리로 만들어 Pages에 올린다. 재사용 워크플로를 매번 실제로 돌려 보는 시험이기도 하다.
+name: self
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  tree:
+    uses: ./.github/workflows/pages.yml
+    with:
+      gittree-ref: ${{ github.sha }}
