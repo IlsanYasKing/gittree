@@ -36,14 +36,14 @@ button{-webkit-tap-highlight-color:transparent}
 #lanes button i{width:8px;height:8px;border-radius:50%;background:var(--c)}
 #lanes button[aria-pressed=true]{color:var(--ink);border-color:var(--c)}
 #lanes button:focus-visible{outline:1.5px solid var(--lime);outline-offset:2px}
-/* 방향 나침반: 평소엔 없다. 카드가 열리면 카드 왼쪽 위 모서리에 붙어 나타나 그 커밋의 방향을 풀어 보여 준다.
-   모션은 튕김 없이 감속만(iOS 시트 곡선 cubic-bezier(.32,.72,0,1)). 카드가 먼저 올라오고(0.5초), 나침반이 0.1초 늦게 떠오른 뒤, 영역별 막대가 비중 큰 순서로 자라고 결과 방향 점이 가운데에서 제자리로 나간다 */
-#cmp{position:fixed;z-index:3;left:var(--cl,12px);bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--ch,0px) + 8px);width:124px;height:124px;pointer-events:none;overflow:visible;
-  opacity:0;transform:translateY(calc(var(--ch,0px) + 52px)) scale(.9);transform-origin:20% 100%;visibility:hidden;
-  transition:opacity .2s ease,transform .3s cubic-bezier(.4,0,1,1),visibility 0s linear .3s}
-#cmp.on{opacity:1;transform:none;visibility:visible;transition:opacity .3s ease .1s,transform .5s cubic-bezier(.32,.72,0,1) .04s,visibility 0s}
-/* 바탕: 테두리 없는 원판 대신 가장자리로 갈수록 사라지는 바탕색 번짐(뒤의 선 위에서도 글자가 읽히게) */
-#cmp{background:radial-gradient(closest-side,color-mix(in srgb,var(--panel) 78%,transparent) 55%,color-mix(in srgb,var(--panel) 40%,transparent) 80%,transparent);border-radius:50%}
+/* 방향 나침반: 평소엔 없다. 카드가 열리면 카드 윗변 왼쪽에 탭처럼 붙어 나타나 그 커밋의 방향을 풀어 보여 준다.
+   모션은 튕김 없이 감속만(iOS 시트 곡선 cubic-bezier(.32,.72,0,1)). 나침반은 카드 위에 붙은 탭이라 카드와 함께 올라오고(0.5초), 영역별 막대가 비중 큰 순서로 자라고 결과 방향 점이 가운데에서 제자리로 나간다 */
+#cmp{position:fixed;z-index:3;left:var(--cl,12px);bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--ch,0px));width:140px;height:132px;pointer-events:none;overflow:visible;
+  opacity:0;transform:translateY(calc(var(--ch,0px) + 40px));visibility:hidden;
+  transition:opacity .2s ease .1s,transform .5s cubic-bezier(.32,.72,0,1),visibility 0s linear .5s}
+#cmp.on{opacity:1;transform:none;visibility:visible;transition:opacity .2s ease,transform .5s cubic-bezier(.32,.72,0,1),visibility 0s}
+/* 바탕: 카드와 같은 판(바탕색 + 강조색 테두리)을 카드 위에 이어 붙인 탭 모양. 아래 테두리는 카드 윗변과 겹친다 */
+#cmp{background:var(--panel);border:1.5px solid var(--lime);border-bottom:0}
 #cmp text{transition:fill .3s ease var(--d,0ms)}
 #cmp .ray{animation:grow .45s cubic-bezier(.32,.72,0,1) both;animation-delay:var(--d,0ms)}
 #cmp .res{animation:go .5s cubic-bezier(.32,.72,0,1) both;animation-delay:var(--d,0ms)}
@@ -108,7 +108,7 @@ button{-webkit-tap-highlight-color:transparent}
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
 <canvas id="cv" role="img" aria-label="{{TITLE}} 커밋 트리"></canvas>
-<svg id="cmp" viewBox="-62 -62 124 124" aria-hidden="true"></svg>
+<svg id="cmp" viewBox="-70 -66 140 132" aria-hidden="true"></svg>
 <button id="fit" aria-label="기준 화면으로"></button>
 <div id="emph" role="tablist" aria-label="강조할 선"><button role="tab" data-m="ver" aria-selected="true">버전</button><button role="tab" data-m="br" aria-selected="false">브랜치</button></div>
 <div id="lanes" aria-label="브랜치 고르기"></div>
@@ -211,14 +211,14 @@ function measure(){ctx.font=FONT;N.forEach(n=>{n.tw=n.tagged?ctx.measureText(n.c
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
 
 /* 카메라 */
-const cam={s:1,x:0,y:0},tc={s:1,x:0,y:0};let follow=true;
+const cam={s:1,x:0,y:0},tc={s:1,x:0,y:0};let follow=true,moved=false;   /* moved = 사람이 직접 화면을 옮겼는지(카드 때문에 자동으로 옮긴 것은 아님) */
 function home(ns){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;(ns||N).forEach(n=>{x0=Math.min(x0,n.ax-n.bw/2);x1=Math.max(x1,n.ax-n.bw/2+n.wd);y0=Math.min(y0,n.ay-12);y1=Math.max(y1,n.ay+12)});
   const top=Math.min(EMPH==='br'?104:64,H*.2),bot=card.classList.contains('on')?Math.min(card.offsetHeight+24,H*.5):40,side=28;
   const s=Math.max(.25,Math.min(ns?1:3,(W-side*2)/(x1-x0||1),(H-top-bot)/(y1-y0||1)));   /* 브랜치 하나에 맞출 때는 너무 가까이 가지 않는다 */
   return{s,x:side+((W-side*2)-(x1-x0)*s)/2-x0*s,y:top+((H-top-bot)-(y1-y0)*s)/2-y0*s}}
 function focusNodes(){const S=new Set();N.forEach(n=>{if(n.ln===FOCUS)S.add(n.i)});
   E.forEach(e=>{if(N[e.b].ln===FOCUS||N[e.a].ln===FOCUS&&e.git===2){S.add(e.a);S.add(e.b)}});return[...S].map(i=>N[i])}
-function fit(){Object.assign(tc,home(FOCUS==null?null:focusNodes()));follow=true;zt=null;inert.x=inert.y=0}
+function fit(){Object.assign(tc,home(FOCUS==null?null:focusNodes()));follow=true;zt=null;inert.x=inert.y=0;moved=false}
 const toW=(x,y)=>[(x-cam.x)/cam.s,(y-cam.y)/cam.s];
 
 /* 물리: 제자리(앵커) 스프링 + 간선 스프링 + 라벨끼리 밀어내기 */
@@ -346,7 +346,7 @@ void main(){vec2 f=vec2(gl_FragCoord.x,uR.y-gl_FragCoord.y);float R=max(uR.x,uR.
       const sp=Math.hypot(cam.x-lx,cam.y-ly)/Math.max(1,dt)+Math.abs(cam.s/ls-1)*40;lx=cam.x;ly=cam.y;ls=cam.s;v+=(Math.min(1.5,sp)-v)*(1-Math.exp(-dt/(sp>v?120:600)));
       gl.uniform2f(U.uR,c.width,c.height);gl.uniform1f(U.uT,RM?0:t/1000);gl.uniform1f(U.uZ,z);gl.uniform1f(U.uS,1.);
       gl.uniform1f(U.uG,Math.max(1,d*.6));gl.uniform1f(U.uV,RM?0:v);gl.uniform2f(U.uP,px*d,py*d);gl.drawArrays(gl.TRIANGLES,0,3)}}})();
-let lastT=0,acc=0,zt=null;const inert={x:0,y:0},fitB=$('fit');let atHome=true;
+let lastT=0,acc=0,zt=null;const inert={x:0,y:0},fitB=$('fit');let fitOn=false,still=0,pcx=0,pcy=0,pcs=1;
 function frame(t){const dt=Math.min(64,lastT?t-lastT:16);lastT=t;
   if(follow){const k=RM?1:1-Math.exp(-dt/110);cam.s+=(tc.s-cam.s)*k;cam.x+=(tc.x-cam.x)*k;cam.y+=(tc.y-cam.y)*k;
     if(Math.abs(tc.s-cam.s)<1e-4*tc.s&&Math.abs(tc.x-cam.x)<.2&&Math.abs(tc.y-cam.y)<.2){Object.assign(cam,tc);follow=false}}
@@ -355,7 +355,10 @@ function frame(t){const dt=Math.min(64,lastT?t-lastT:16);lastT=t;
   acc+=dt;let k=0;while(acc>=TICK&&k<5){step(t);acc-=TICK;k++}if(k===5)acc=0;
   draw(t,dt);if(BG)BG.draw(t,dt);
   const h=home(),now=Math.abs(cam.s-h.s)<.015*h.s&&Math.abs(cam.x-h.x)<6&&Math.abs(cam.y-h.y)<6;
-  if(now!==atHome){atHome=now;fitB.classList.toggle('on',!now)}
+  /* 기준 화면 버튼: 사람이 직접 옮긴 뒤 화면이 거의 멈춰 0.3초 지나면 나타나고, 한 번 나타나면 기준 화면으로 돌아갈 때까지 머문다(깜빡임 방지) */
+  const sp=(Math.hypot(cam.x-pcx,cam.y-pcy)+Math.abs(cam.s/pcs-1)*400)/Math.max(1,dt);pcx=cam.x;pcy=cam.y;pcs=cam.s;
+  still=sp<.03&&!P.size&&!zt&&!follow?still+dt:0;
+  const want=fitOn?moved&&!now:moved&&!now&&still>300;if(want!==fitOn){fitOn=want;fitB.classList.toggle('on',want)}
   requestAnimationFrame(frame)}
 
 /* 방향 나침반: 기본은 6개 영역 이름, 노드를 고르면 그 커밋의 영역별 비중과 결과 방향 */
@@ -381,7 +384,7 @@ function select(n){const was=card.classList.contains('on');sel=n;if(!n){compass(
     <div class="ft"><span><span class="add">+${c.add}</span> <span class="del">−${c.del}</span></span>${c.tag&&c.size!=null?`<span>${KB(c.size)}${ds?` (${ds>0?'+':'−'}${KB(Math.abs(ds))})`:''}</span>`:''}</div>
     <button class="fx" aria-expanded="false">[+] 바뀐 파일 ${c.files.length}</button><div class="fl">${c.files.map((f,k)=>{const fm=Math.max(1,...c.files.map(g=>g.a+g.d)),why=f.k!=null?'':WHY[f.why||'none'];
       return `<button class="fr" data-k="${k}"${why?' disabled':''}><code>${esc(f.p)}</code><span class="n"><span class="add">+${f.a}</span> <span class="del">−${f.d}</span></span><i><b style="width:${(f.a/fm*100).toFixed(1)}%"></b><s style="width:${(f.d/fm*100).toFixed(1)}%"></s></i><em>${why?esc(why):'›'}</em></button>`}).join('')}</div>`;
-  card.scrollTop=0;card.classList.add('on');pin();compass(n,was?0:120);
+  card.scrollTop=0;card.classList.add('on');pin();compass(n,was?0:200);
   /* 카드가 노드를 가리면 노드를 남은 화면 가운데로 옮긴다 */
   const free=H-Math.min(card.offsetHeight+24,H*.5),sx=n.x*cam.s+cam.x,sy=n.y*cam.s+cam.y,wide=W>=760;
   const fx0=wide?0:0,fx1=wide?W-card.offsetWidth-24:W,fy1=wide?H:free-132;   /* 좁은 화면은 카드 위 나침반 자리도 뺀다 */
@@ -442,9 +445,9 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);P.set(e.
 cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
   if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down.moved=1;
   if(pinch&&P.size===2){const [a,b]=[...P.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
-    cam.s=Math.max(.2,Math.min(6,pinch.s*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));cam.x=mx-pinch.w[0]*cam.s;cam.y=my-pinch.w[1]*cam.s}
+    moved=true;cam.s=Math.max(.2,Math.min(6,pinch.s*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));cam.x=mx-pinch.w[0]*cam.s;cam.y=my-pinch.w[1]*cam.s}
   else if(drag){const [wx,wy]=toW(e.clientX,e.clientY),d=Math.max(1,e.timeStamp-drag.lt);drag.vx=drag.vx*.6+(wx-drag.lx)/d*.4;drag.vy=drag.vy*.6+(wy-drag.ly)/d*.4;drag.lx=wx;drag.ly=wy;drag.lt=e.timeStamp;drag.n.x=wx+drag.dx;drag.n.y=wy+drag.dy}
-  else if(pan){const d=Math.max(1,e.timeStamp-pan.lt);pan.vx=pan.vx*.6+(e.clientX-pan.lx)/d*.4;pan.vy=pan.vy*.6+(e.clientY-pan.ly)/d*.4;pan.lx=e.clientX;pan.ly=e.clientY;pan.lt=e.timeStamp;cam.x=pan.cx+e.clientX-pan.x;cam.y=pan.cy+e.clientY-pan.y}});
+  else if(pan){moved=true;const d=Math.max(1,e.timeStamp-pan.lt);pan.vx=pan.vx*.6+(e.clientX-pan.lx)/d*.4;pan.vy=pan.vy*.6+(e.clientY-pan.ly)/d*.4;pan.lx=e.clientX;pan.ly=e.clientY;pan.lt=e.timeStamp;cam.x=pan.cx+e.clientX-pan.x;cam.y=pan.cy+e.clientY-pan.y}});
 function up(e){P.delete(e.pointerId);if(down&&!down.moved&&performance.now()-down.t<400)select(down.n===sel?null:down.n);
   const fresh=o=>o&&e.timeStamp-o.lt<90;
   if(!RM&&!P.size&&fresh(pan)&&!(down&&!down.moved)){const cl=v=>Math.max(-2.5,Math.min(2.5,v));inert.x=cl(pan.vx);inert.y=cl(pan.vy)}
@@ -452,7 +455,7 @@ function up(e){P.delete(e.pointerId);if(down&&!down.moved&&performance.now()-dow
   down=null;drag=null;pan=null;if(P.size<2)pinch=null;
   if(P.size===1){const p=[...P.values()][0];pan={x:p.x,y:p.y,cx:cam.x,cy:cam.y,vx:0,vy:0,lx:p.x,ly:p.y,lt:e.timeStamp}}if(!P.size)cv.classList.remove('grab')}
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-cv.addEventListener('wheel',e=>{e.preventDefault();follow=false;inert.x=inert.y=0;const [wx,wy]=toW(e.clientX,e.clientY),base=zt?zt.s:cam.s;
+cv.addEventListener('wheel',e=>{e.preventDefault();follow=false;moved=true;inert.x=inert.y=0;const [wx,wy]=toW(e.clientX,e.clientY),base=zt?zt.s:cam.s;
   zt={s:Math.max(.2,Math.min(6,base*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0018)))),px:e.clientX,py:e.clientY,wx,wy}},{passive:false});
 cv.addEventListener('dblclick',e=>{if(!hit(...toW(e.clientX,e.clientY)))fit()});
 $('fit').addEventListener('click',fit);
