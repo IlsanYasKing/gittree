@@ -7,7 +7,7 @@
 <meta name="description" content="git 저장소의 커밋을 하나의 탄성 있는 트리로 보여 주는 페이지. 각 커밋은 바뀐 줄 수의 로그만큼, 바뀐 영역 쪽으로 뻗어 나간다. 확대·이동하고 노드를 끌어 흔들 수 있으며, 누르면 커밋 내용과 바뀐 파일의 코드를 볼 수 있다. git 그래프, 커밋 기록 시각화.">
 <!--FONTS-->
 <style>
-/* gittree 렌더러. 점과 선 형태(블록+테두리 라벨 노드, 실선 계보·점선 순서)는 고정이고, 색·글꼴·배경은 테마(THEME)에서 받는다.
+/* gittree 렌더러. 의미(계보·부모 연결·갈라짐·병합·커밋 종류)와 배치는 고정이고, 색·글꼴·배경·그리는 방식(style)은 테마(THEME)에서 받는다.
    위치가 곧 정보: 길이 = ln(1+바뀐 줄 수)를 기록 안에서 최소~최대 정규화(44~150), 방향 = 바뀐 영역의 가중 합.
    CSS 변수는 아래 스크립트가 테마로 채운다(여기 값은 테마가 없을 때의 대비용). */
 :root{color-scheme:dark;--lime:#c5f23a;--on:#000;--ink:#eef6dc;--dim:#8b927d;--faint:#4a4f40;--doc:#5e6649;--del:#ff6b5b;--panel:#000;--line:#1e1e1e;--line2:#151515;--axis:#1f2410;--sheet:rgba(5,5,6,.965);--code:#c9cfbd;--addbg:rgba(197,242,58,.085);--delbg:rgba(255,107,91,.08);--delink:#b59a96;--page:#040405;--glow:rgba(197,242,58,.7);--mono:ui-monospace,SFMono-Regular,Menlo,monospace;--sans:system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif}
@@ -121,7 +121,16 @@ button{-webkit-tap-highlight-color:transparent}
 <!--CODE-->
 <script>
 {
-const DATA=/*DATA*/{},THEME=/*THEME*/{};
+const DATA=/*DATA*/{},THEME0=/*THEME*/{};
+/* 밝음·어두움: 테마에 modes가 있으면 보는 기기의 설정(prefers-color-scheme)을 따라 한쪽을 덮어쓴다. 설정이 바뀌면 다시 연다 */
+const DARKQ=matchMedia('(prefers-color-scheme:dark)');
+const THEME=THEME0.modes?Object.assign({},THEME0,THEME0.modes[DARKQ.matches?'dark':'light']||{}):THEME0;
+if(THEME0.modes&&DARKQ.addEventListener)DARKQ.addEventListener('change',()=>location.reload());
+/* 그리는 방식(슬롯): 테마가 슬롯마다 내장 구현 하나를 고른다. 의미(무엇이 계보이고 무엇이 부모 연결인지)는 슬롯과 무관하게 같다.
+   edge: dash = 점선 | beads = 흐르는 구슬 사슬. lineage: line = 직선 | arrow = 곡선 화살표.
+   fork: curve = 굵기가 변하는 곡선 | arrow = 가는 곡선 화살표. node: block = 블록·테두리 라벨 | dot = 점·원반.
+   label: box = 테두리 상자 | dotmatrix = 점 글자 */
+const STY=Object.assign({edge:'dash',lineage:'line',fork:'curve',node:'block',label:'box'},THEME.style||{});
 const C=DATA.commits||[],TC=Object.assign({accent:'#c5f23a',onAccent:'#000',ink:'#eef6dc',doc:'#5e6649',node:'#000'},THEME.colors||{});
 /* 테마 → CSS 변수 */
 {const r=document.documentElement,v={lime:'accent',on:'onAccent',ink:'ink',dim:'dim',faint:'faint',doc:'doc',del:'del',panel:'panel',line:'line',line2:'line2',axis:'axis',sheet:'sheet',code:'code',addbg:'addBg',delbg:'delBg',delink:'delInk',page:'page',glow:'glow'};
@@ -181,7 +190,7 @@ const LCOL=(()=>{const span=new Map();N.forEach(n=>{const s=span.get(n.ln)||[n.i
   const col=new Map(),busy=LC.map(()=>-1);[...span.entries()].filter(([l])=>l).sort((x,y)=>x[1][0]-y[1][0]).forEach(([l,[a,b]])=>{
     let best=0;busy.forEach((end,k)=>{const free=end<a,bf=busy[best]<a;if(free&&!bf||(free===bf&&end<busy[best]))best=k});col.set(l,best);busy[best]=b});
   return col})();
-const laneColor=l=>l?LC[LCOL.get(l)??((l-1)%LC.length)]:(TC.dim||TC.doc);
+const laneColor=l=>l?LC[LCOL.get(l)??((l-1)%LC.length)]:(TC.lane0||TC.dim||TC.doc);
 const tip=new Map();N.forEach(n=>tip.set(n.ln,n));   /* 브랜치마다 마지막 커밋: 이름표를 단다 */
 E.forEach(e=>{const a=N[e.a],b=N[e.b];e.rest=Math.hypot(b.ax-a.ax,b.ay-a.ay)});
 const last=N[N.length-1];
@@ -207,7 +216,12 @@ function gapA(e,x,y,px){if(!e.gaps)return 1;const R=11*px;let m=1;for(const g of
 const cv=$('cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
 const FONT='700 11px '+getComputedStyle(document.documentElement).getPropertyValue('--mono'),LFONT='400 10px '+getComputedStyle(document.documentElement).getPropertyValue('--mono');
 let CELL=64;
-function measure(){ctx.font=FONT;N.forEach(n=>{n.tw=n.tagged?ctx.measureText(n.c.tag).width+14:0;n.wd=n.bw+n.tw});CELL=Math.max(32,...N.map(n=>Math.max(n.wd,n.h)+10))}
+/* 점 글자(label: dotmatrix): 5×7 점. 표에 없는 글자가 섞인 태그는 글꼴로 쓴다 */
+const GL={'v':['00000','00000','10001','10001','10001','01010','00100'],'.':['00000','00000','00000','00000','00000','00000','00100'],'-':['00000','00000','00000','11111','00000','00000','00000'],'0':['01110','10001','10011','10101','11001','10001','01110'],'1':['00100','01100','00100','00100','00100','00100','01110'],'2':['01110','10001','00001','00010','00100','01000','11111'],'3':['11110','00001','00001','01110','00001','00001','11110'],'4':['00010','00110','01010','10010','11111','00010','00010'],'5':['11111','10000','11110','00001','00001','10001','01110'],'6':['00110','01000','10000','11110','10001','10001','01110'],'7':['11111','00001','00010','00100','01000','01000','01000'],'8':['01110','10001','10001','01110','10001','10001','01110'],'9':['01110','10001','10001','01111','00001','00010','01100']};
+const DM=1.9,dotm=s=>STY.label==='dotmatrix'&&[...s.toLowerCase()].every(ch=>GL[ch]);
+function dmText(s,x,y){s=s.toLowerCase();const r=DM*.4;for(let k=0;k<s.length;k++){const g=GL[s[k]],ox=x+k*6*DM;
+  for(let row=0;row<7;row++)for(let col=0;col<5;col++)if(g[row][col]==='1'){ctx.beginPath();ctx.arc(ox+col*DM,y+(row-3)*DM,r,0,6.2832);ctx.fill()}}}
+function measure(){ctx.font=FONT;N.forEach(n=>{n.tw=n.tagged?(dotm(n.c.tag)?n.c.tag.length*6*DM+12:ctx.measureText(n.c.tag).width+14):0;n.wd=n.bw+n.tw});CELL=Math.max(32,...N.map(n=>Math.max(n.wd,n.h)+10))}
 function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
 
 /* 카메라 */
@@ -240,11 +254,24 @@ function step(t){
    병합 = 브랜치가 걸어온 방향으로 나와서 병합 커밋이 줄기에서 걸어온 방향으로 들어간다. 굵게 시작해 가늘어진다(빨려 들어감).
    점선 모드에서는 점이 시간 방향(부모 → 자식)으로 천천히 흐른다 */
 function dirIn(n){const p=n.p.length?N[n.p[0]]:null;let dx=p?n.x-p.x:n.ux,dy=p?n.y-p.y:n.uy,m=Math.hypot(dx,dy);if(m<1e-3){dx=n.ux;dy=n.uy;m=Math.hypot(dx,dy)||1}return[dx/m,dy/m]}
-function flow(e,a,b,t,px,solid,wmul){const d=Math.hypot(b.x-a.x,b.y-a.y);if(d<1)return;const k=Math.min(d*.35,90),k2=Math.min(d*.28,70);
-  const ta=dirIn(a),tb=e.git===2?dirIn(b):[b.ux,b.uy];
-  const P=[a.x,a.y,a.x+ta[0]*k,a.y+ta[1]*k,b.x-tb[0]*k2,b.y-tb[1]*k2,b.x,b.y],S=28,pts=[],cum=[0];
-  for(let j=0;j<=S;j++){const u=j/S,v=1-u,w0=v*v*v,w1=3*v*v*u,w2=3*v*u*u,w3=u*u*u;pts.push([w0*P[0]+w1*P[2]+w2*P[4]+w3*P[6],w0*P[1]+w1*P[3]+w2*P[5]+w3*P[7]]);
-    if(j)cum.push(cum[j-1]+Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]))}
+function bez(P,S){const pts=[],cum=[0];for(let j=0;j<=S;j++){const u=j/S,v=1-u,w0=v*v*v,w1=3*v*v*u,w2=3*v*u*u,w3=u*u*u;pts.push([w0*P[0]+w1*P[2]+w2*P[4]+w3*P[6],w0*P[1]+w1*P[3]+w2*P[5]+w3*P[7]]);
+    if(j)cum.push(cum[j-1]+Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]))}return[pts,cum]}
+function curve(e,a,b){const d=Math.hypot(b.x-a.x,b.y-a.y),k=Math.min(d*.35,90),k2=Math.min(d*.28,70);
+  const ta=dirIn(a),tb=e.git===2?dirIn(b):[b.ux,b.uy];return bez([a.x,a.y,a.x+ta[0]*k,a.y+ta[1]*k,b.x-tb[0]*k2,b.y-tb[1]*k2,b.x,b.y],28)}
+/* 화살표(lineage·fork: arrow): 끝은 평평하고(butt) 머리는 뾰족한 V. 꼬리 15%는 가늘게 시작한다. 양 끝은 노드에 닿기 전에 끊는다 */
+function arrowLine(pts,cum,wd,cutA,cutB,head,e,px){const L=cum[cum.length-1];if(L<cutA+cutB+4*px)return;
+  const at=s0=>{let j=1;while(j<cum.length-1&&cum[j]<s0)j++;const f=(s0-cum[j-1])/((cum[j]-cum[j-1])||1);return[pts[j-1][0]+(pts[j][0]-pts[j-1][0])*f,pts[j-1][1]+(pts[j][1]-pts[j-1][1])*f]};
+  const S=Math.max(8,Math.min(40,Math.round((L-cutA-cutB)/(4*px)))),q=[];for(let j=0;j<=S;j++)q.push(at(cutA+(L-cutA-cutB)*j/S));
+  const ba=ctx.globalAlpha;ctx.lineCap='butt';ctx.lineJoin='miter';ctx.miterLimit=10;
+  for(let j=1;j<=S;j++){const u=(j-.5)/S;ctx.globalAlpha=ba*(e?gapA(e,q[j][0],q[j][1],px):1);ctx.lineWidth=wd*(u<.15?.55+.45*u/.15:1);ctx.beginPath();ctx.moveTo(q[j-1][0],q[j-1][1]);ctx.lineTo(q[j][0],q[j][1]);ctx.stroke()}
+  const e1=q[S],e0=q[Math.max(0,S-2)],an=Math.atan2(e1[1]-e0[1],e1[0]-e0[0]);ctx.globalAlpha=ba;ctx.lineWidth=wd;
+  ctx.beginPath();ctx.moveTo(e1[0]-head*Math.cos(an-.42),e1[1]-head*Math.sin(an-.42));ctx.lineTo(e1[0],e1[1]);ctx.lineTo(e1[0]-head*Math.cos(an+.42),e1[1]-head*Math.sin(an+.42));ctx.stroke()}
+/* 구슬 사슬(edge: beads): 부모 → 자식으로 초당 약 4px 흐른다. 움직임 줄이기면 멈춘다 */
+function beads(e,a,b,t,px){const d=Math.hypot(b.x-a.x,b.y-a.y);if(d<12*px)return;const ux=(b.x-a.x)/d,uy=(b.y-a.y)/d,an=Math.atan2(uy,ux),gap=8*px,ph=RM?0:(t*.004*px)%gap,ba=ctx.globalAlpha,
+    rx=(TC.beadW||1.8)*px,ry=(TC.beadH||1.5)*px;
+  for(let s0=6*px+ph;s0<d-6*px;s0+=gap){const x=a.x+ux*s0,y=a.y+uy*s0;ctx.globalAlpha=ba*gapA(e,x,y,px);ctx.beginPath();ctx.ellipse(x,y,rx,ry,an,0,6.2832);ctx.fill()}ctx.globalAlpha=ba}
+function flow(e,a,b,t,px,solid,wmul){const d=Math.hypot(b.x-a.x,b.y-a.y);if(d<1)return;
+  const [pts,cum]=curve(e,a,b),S=28;
   e.poly=pts;const L=cum[S],thin=.35,ba=ctx.globalAlpha,wid=u=>e.git===2?1-(1-thin)*u*u:thin+(1-thin)*Math.sqrt(u);
   const at=s0=>{let j=1;while(j<S&&cum[j]<s0)j++;const f=(s0-cum[j-1])/((cum[j]-cum[j-1])||1);return[pts[j-1][0]+(pts[j][0]-pts[j-1][0])*f,pts[j-1][1]+(pts[j][1]-pts[j-1][1])*f]};
   /* 흐름: 화면에서 초당 약 4px, 시간 방향(부모 → 자식). 움직임 줄이기면 멈춘다 */
@@ -271,19 +298,38 @@ function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 �
     const solid=br&&mine,lit=(!sel||e.a===sel.i||e.b===sel.i)&&(!br||mine),foc=sel&&(e.a===sel.i||e.b===sel.i);
     const ta=lit?1:.22;e.al=e.al==null?ta:e.al+(ta-e.al)*ease;ctx.globalAlpha=e.al;
     const col=laneColor(e.git===2?a.ln:b.ln),wmul=br&&FOCUS!=null&&mine?1.6:1;ctx.strokeStyle=col;ctx.fillStyle=col;
+    if((e.git===2||e.fork)&&STY.fork==='arrow'&&!br){const [pts,cum]=curve(e,a,b);e.poly=pts;ctx.globalAlpha=e.al*(TC.forkAlpha??.45);ctx.strokeStyle=TC.fork||col;
+      return arrowLine(pts,cum,.9*px,7*px,9*px,7.5*px,e,px)}
     if(e.git===2||e.fork)return flow(e,a,b,t,px,solid,wmul);
+    if(STY.edge==='beads'&&!solid){ctx.globalAlpha=e.al*(TC.beadAlpha??.6);return beads(e,a,b,t,px)}
     ctx.lineWidth=(solid?1.2:1)*wmul*px;
     if(!e.gaps){ctx.setLineDash(solid?[]:[3*px,4*px]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();return}
     /* 교차점이 있는 곧은 선: 대시(실선이면 3px 토막)마다 불투명도를 따로 준다 */
     ctx.setLineDash([]);const d=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/d,uy=(b.y-a.y)/d,on=3*px,st=solid?3*px:7*px;
     for(let s0=0;s0<d;s0+=st){const s1=Math.min(d,s0+(solid?st:on)),m=(s0+s1)/2;ctx.globalAlpha=e.al*gapA(e,a.x+ux*m,a.y+uy*m,px);
       ctx.beginPath();ctx.moveTo(a.x+ux*s0,a.y+uy*s0);ctx.lineTo(a.x+ux*s1,a.y+uy*s1);ctx.stroke()}});
-  ctx.setLineDash([]);ctx.strokeStyle=TC.accent;ctx.lineWidth=1.6*px;
-  LN.forEach(([p,i])=>{ctx.globalAlpha=!sel||sel.i===p||sel.i===i||EMPH!=='ver'?1:.25;
+  ctx.setLineDash([]);ctx.strokeStyle=TC.lineage||TC.accent;ctx.lineWidth=1.6*px;
+  if(STY.lineage==='arrow'){ctx.save();if(TC.lineageGlow){ctx.shadowColor=TC.lineage;ctx.shadowBlur=TC.lineageGlow*DPR}
+    /* 앞 버전이 뻗어 온 방향으로 나와서 뒤 버전이 뻗은 방향으로 들어간다(살짝 휘게 0.32라디안 비튼다) */
+    const rot=(x,y,r)=>[x*Math.cos(r)-y*Math.sin(r),x*Math.sin(r)+y*Math.cos(r)];
+    LN.forEach(([p,i])=>{const A=N[p],B=N[i],d=Math.hypot(B.x-A.x,B.y-A.y),k=d*.42,ta=rot(A.ux,A.uy,-.32),tb=rot(B.ux,B.uy,.32);
+      const [pts,cum]=bez([A.x,A.y,A.x+ta[0]*k,A.y+ta[1]*k,B.x-tb[0]*k,B.y-tb[1]*k,B.x,B.y],40);
+      ctx.globalAlpha=!sel||sel.i===p||sel.i===i||EMPH!=='ver'?1:.25;arrowLine(pts,cum,(TC.lineageW||2)*px,13*px,15*px,((TC.lineageW||2)*4+7)*px,null,px)});ctx.restore()}
+  else LN.forEach(([p,i])=>{ctx.globalAlpha=!sel||sel.i===p||sel.i===i||EMPH!=='ver'?1:.25;
     ctx.beginPath();ctx.moveTo(N[p].x,N[p].y);ctx.lineTo(N[i].x,N[i].y);ctx.stroke()});ctx.globalAlpha=1;
   ctx.setLineDash([]);ctx.font=FONT;ctx.textBaseline='middle';
   const dimN=n=>(near&&!near.has(n.i))||(EMPH==='br'&&FOCUS!=null&&n.ln!==FOCUS);
   N.forEach(n=>{const ta=dimN(n)?.3:1;n.al+=(ta-n.al)*ease;ctx.globalAlpha=n.al;const x=n.x-n.bw/2,y=n.y-n.h/2;
+    if(STY.node==='dot'){const on=n===sel,col=laneColor(n.ln);
+      if(!n.tagged){const r=n.c.kind==='major'?3.6:2.8;ctx.globalAlpha=n.al*(n.c.kind==='patch'?.6:.85);ctx.fillStyle=ctx.strokeStyle=col;ctx.beginPath();ctx.arc(n.x,n.y,r,0,6.2832);
+        if(n.c.kind==='docs'){ctx.lineWidth=1.3;ctx.stroke()}else ctx.fill();
+        if(on){ctx.globalAlpha=n.al;ctx.strokeStyle=TC.accent;ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(n.x,n.y,r+3.5,0,6.2832);ctx.stroke()}return}
+      /* 버전: 기운 원반 + 점 글자. 마지막 커밋이면 깜빡인다 */
+      const blink=n===last&&!RM&&Math.floor(t/550)%2;ctx.globalAlpha=n.al*(blink?.3:1);ctx.fillStyle=TC.lineage||TC.accent;
+      ctx.beginPath();ctx.ellipse(n.x,n.y,5.6,3.3,-.55,0,6.2832);ctx.fill();
+      if(on){ctx.strokeStyle=TC.accent;ctx.lineWidth=1.4;ctx.beginPath();ctx.ellipse(n.x,n.y,9,6.4,-.55,0,6.2832);ctx.stroke()}
+      ctx.globalAlpha=n.al;ctx.fillStyle=on?TC.accent:(TC.verInk||TC.ink);
+      if(dotm(n.c.tag))dmText(n.c.tag,x+n.bw+5,n.y);else ctx.fillText(n.c.tag,x+n.bw+5,n.y+.5);return}
     if(!n.tagged){ctx.fillStyle=TC.node;ctx.fillRect(x,y,n.bw,n.h);ctx.strokeStyle=n===sel?TC.accent:laneColor(n.ln);ctx.lineWidth=1.5;ctx.strokeRect(x+.75,y+.75,n.bw-1.5,n.h-1.5);return}
     const on=n===sel;ctx.fillStyle=on?TC.accent:TC.node;ctx.fillRect(x+n.bw,y,n.tw,n.h);
     ctx.strokeStyle=TC.accent;ctx.lineWidth=1.8;ctx.strokeRect(x+n.bw-.9,y+.9,n.tw,n.h-1.8);
@@ -299,7 +345,38 @@ function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 �
    크기는 유한해서 멀리 가면 바탕색으로 사라진다. 그레인은 픽셀마다 평균 0인 근사 정규분포 잡음을 밝기에 맞춰 더하고, 고정되어 움직이지 않는다.
    팔레트 8색의 자리는 고정(왼쪽 위 → 오른쪽 위 → 가운데 위 → 오른쪽 아래 → 왼쪽 아래 → 가운데 아래 → 맨 왼쪽 아래 → 맨 오른쪽 아래).
    mode "add": 어두운 바탕에 색을 더함 / "multiply": 밝은 바탕에 색을 곱함. 그 밖의 type은 CSS --page만 쓴다. */
-const BG=(()=>{const B=THEME.background||{};if(B.type!=='silk')return null;const c=$('bg');let gl=null;try{gl=c.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false})}catch(_){}
+/* 배경 "discs": 큰 원반 몇 개가 화면 가장자리에 걸쳐 둘씩 겹친다. 깊이 z(1 = 트리와 같은 면)에 따라 시차와 초점 흐림이 다르다.
+   화면을 옮기면 원반마다 스프링(주기·감쇠비)으로 늦게 따라오되 제자리에서 tether px 넘게는 벗어나지 못하고 되튄다(보이지 않는 줄).
+   트리가 차지하는 화면 영역에는 들어오지 않는다. 트리 둘레에는 바탕색 안개(veil)를 깔아 초점을 트리에 모은다.
+   흐림은 가장자리를 부드럽게 한 방사형 그라디언트로 그린다(캔버스 filter를 쓰지 않아 모든 브라우저에서 같다). */
+function discBG(B){const c=$('bg'),g=c.getContext('2d');if(!g)return null;let d=1;
+  function size(){d=Math.min(2,devicePixelRatio||1);c.width=Math.round(innerWidth*d);c.height=Math.round(innerHeight*d)}size();addEventListener('resize',size);
+  const L=(B.discs||[]).map(([fx,fy,r,z,ci],i)=>({fx,fy,r,z,ci:ci||0,ph:i*1.3,rot:i*.9,x:null,y:0,vx:0,vy:0}));
+  const per=B.period||.9,zeta=B.damping??.22,par=B.parallax??.6,teth=B.tether||46,blur=B.blur??12,cols=B.colors||['#1c1c1c'];
+  const hexA=(h,a)=>{const v=parseInt(h.slice(1),16);return`rgba(${v>>16&255},${v>>8&255},${v&255},${a})`};let sim=0;
+  return{draw(t,dt){const W=innerWidth,H=innerHeight,k=Math.max(1,Math.min(2,Math.min(W,H)/390)),h=home();g.setTransform(d,0,0,d,0,0);
+      const G=B.gradient||{},gr=g.createRadialGradient(W*(G.x??.8),H*(G.y??.08),0,W*(G.x??.8),H*(G.y??.08),Math.hypot(W,H)*(G.r??.95));
+      (G.stops||[[0,'#ffffff'],[1,'#bbbbbb']]).forEach(([o,cl])=>gr.addColorStop(o,cl));g.fillStyle=gr;g.fillRect(0,0,W,H);
+      /* 기준 화면에서 카메라가 옮겨 간 만큼(화면 px) */
+      const panX=(cam.x-h.x)+(cam.s/h.s-1)*0,panY=cam.y-h.y;
+      let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;N.forEach(n=>{const sx=n.x*cam.s+cam.x,sy=n.y*cam.s+cam.y;if(sx<x0)x0=sx;if(sx+n.wd*cam.s>x1)x1=sx+n.wd*cam.s;if(sy<y0)y0=sy;if(sy>y1)y1=sy});
+      x0-=16;y0-=22;x1+=24;y1+=26;
+      const w=2*Math.PI/per;let acc=RM?0:Math.min(.05,dt/1000);if(RM)L.forEach(o=>{o.x=null});
+      L.forEach(o=>{if(o.x==null){o.x=o.fx*W;o.y=o.fy*H}});
+      while(acc>0){const s=Math.min(acc,1/240);acc-=s;sim+=s;
+        L.forEach((o,i)=>{const p=(.35+.55*o.z)*par,tx=o.fx*W+panX*p+Math.sin(sim*.7+i*2)*4,ty=o.fy*H+panY*p+Math.cos(sim*.6+i)*3;
+          o.vx+=((tx-o.x)*w*w-2*zeta*w*o.vx)*s;o.vy+=((ty-o.y)*w*w-2*zeta*w*o.vy)*s;o.x+=o.vx*s;o.y+=o.vy*s;
+          const dx=o.x-tx,dy=o.y-ty,dd=Math.hypot(dx,dy);if(dd>teth){o.x=tx+dx/dd*teth;o.y=ty+dy/dd*teth;const vn=(o.vx*dx+o.vy*dy)/dd;if(vn>0){o.vx-=1.6*vn*dx/dd;o.vy-=1.6*vn*dy/dd}}
+          const r=o.r*k+(o.z>1?10:2),cx=Math.max(x0,Math.min(x1,o.x)),cy=Math.max(y0,Math.min(y1,o.y)),ex=o.x-cx,ey=o.y-cy,e=Math.hypot(ex,ey);
+          if(e<r){if(e<1e-3){o.x=o.x<(x0+x1)/2?x0-r:x1+r}else{o.x=cx+ex/e*r;o.y=cy+ey/e*r;const vn=(o.vx*ex+o.vy*ey)/e;if(vn<0){o.vx-=vn*ex/e;o.vy-=vn*ey/e}}}})}
+      L.forEach(o=>{const far=o.z<1,bl=(far?(1-o.z)*blur:(o.z-1)*blur*1.8)+.6,al=far?.32+.6*o.z:.9,r=o.r*k,sw=Math.max(-.6,Math.min(.6,o.vx*.004)),
+          asp=.18+.82*Math.abs(Math.cos(o.ph+o.vx*.012+sw*1.4)),col=cols[o.ci%cols.length];
+        g.save();g.translate(o.x,o.y);g.rotate(o.rot+sw*.8);g.scale(1,asp);const R=r+bl,gd=g.createRadialGradient(0,0,0,0,0,R+(B.glow||0));
+        gd.addColorStop(0,hexA(col,al));gd.addColorStop(Math.max(0,(r-bl)/(R+(B.glow||0))),hexA(col,al));gd.addColorStop(R/(R+(B.glow||0)),hexA(col,B.glow?al*.18:0));gd.addColorStop(1,hexA(col,0));
+        g.fillStyle=gd;g.beginPath();g.arc(0,0,R+(B.glow||0),0,6.2832);g.fill();g.restore()});
+      if(B.veil){const cx=(x0+x1)/2,cy=(y0+y1)/2,rr=Math.hypot(x1-x0,y1-y0)*.62,vg=g.createRadialGradient(cx,cy,rr*.35,cx,cy,rr*1.25);
+        vg.addColorStop(0,B.veilColor||'rgba(236,236,236,'+B.veil+')');vg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=vg;g.fillRect(0,0,W,H)}}}}
+const BG=(()=>{const B=THEME.background||{};if(B.type==='discs')return discBG(B);if(B.type!=='silk')return null;const c=$('bg');let gl=null;try{gl=c.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false})}catch(_){}
   if(!gl)return null;
   const vs='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const fs=`#ifdef GL_FRAGMENT_PRECISION_HIGH
