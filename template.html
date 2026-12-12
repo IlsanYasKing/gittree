@@ -26,10 +26,6 @@ button{-webkit-tap-highlight-color:transparent}
 #fit.on{opacity:1;transform:none;pointer-events:auto}
 #fit:active{transform:scale(.92)}
 #fit::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 8px var(--glow)}
-#devmode{position:fixed;z-index:3;top:max(19px,calc(env(safe-area-inset-top) + 7px));right:calc(max(14px,env(safe-area-inset-right)) + 56px);display:flex;gap:2px;padding:2px;border-radius:999px;border:1px dashed var(--dim)}
-#devmode[hidden]{display:none}
-#devmode button{height:28px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--dim);font:11px var(--mono);cursor:pointer}
-#devmode button[aria-pressed=true]{background:var(--ink);color:var(--page)}
 #emph{position:fixed;z-index:3;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));display:flex;gap:2px;padding:2px;border-radius:999px;border:1px solid var(--line)}
 #emph button{height:32px;min-width:52px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--dim);font:11px var(--mono);cursor:pointer}
 #emph button[aria-selected=true]{background:var(--lime);color:var(--on)}
@@ -137,7 +133,6 @@ button{-webkit-tap-highlight-color:transparent}
 <canvas id="cv" role="img" aria-label="{{TITLE}} 커밋 트리"></canvas>
 <svg id="cmp" viewBox="-70 -66 140 132" aria-hidden="true"></svg>
 <button id="fit" aria-label="기준 화면으로"></button>
-<div id="devmode" hidden><button data-v="light">밝음</button><button data-v="dark">어두움</button></div>
 <div id="emph" role="tablist" aria-label="강조할 선"><button role="tab" data-m="ver" aria-selected="true">버전</button><button role="tab" data-m="br" aria-selected="false">브랜치</button></div>
 <div id="lanes" aria-label="브랜치 고르기"></div>
 <div id="card" role="dialog" aria-live="polite"></div>
@@ -150,26 +145,19 @@ button{-webkit-tap-highlight-color:transparent}
 <script>
 {
 const DATA=/*DATA*/{},THEME0=/*THEME*/{};
-/* 밝음·어두움: 테마에 modes가 있으면 보는 기기의 설정(prefers-color-scheme)을 따라 한쪽을 덮어쓴다. 설정이 바뀌면 다시 연다 */
+/* 밝음·어두움: 테마에 modes가 있으면 보는 기기의 설정(prefers-color-scheme)을 따라 한쪽을 덮어쓴다. 설정이 바뀌면 그 자리에서 바꾼다 */
 const DARKQ=matchMedia('(prefers-color-scheme:dark)');
-/* 주소의 #mode=light|dark가 있으면 기기 설정보다 우선한다(개발용 전환 버튼이 쓴다) */
-const MODEQ=(location.hash.match(/mode=(light|dark)/)||[])[1];
-let MODE=MODEQ||(DARKQ.matches?'dark':'light');
+let MODE=DARKQ.matches?'dark':'light';
 const pickTheme=m=>THEME0.modes?Object.assign({},THEME0,THEME0.modes[m]||{}):THEME0;
 let THEME=pickTheme(MODE);
 /* 모드 바꾸기: 페이지를 다시 열지 않고 색·CSS 변수·브랜치 색·배경을 그 자리에서 바꾼다 */
-function setMode(m){if(!THEME0.modes||m===MODE)return;MODE=m;THEME=pickTheme(m);applyTheme();LC.splice(0,LC.length,...(THEME.colors&&THEME.colors.lanes||LC));BG=makeBG();
-  const d=document.getElementById('devmode');d.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m))}
-if(THEME0.modes&&!MODEQ&&DARKQ.addEventListener)DARKQ.addEventListener('change',()=>{if(!devPicked)setMode(DARKQ.matches?'dark':'light')});
-let devPicked=!!MODEQ;
+function setMode(m){if(!THEME0.modes||m===MODE)return;MODE=m;THEME=pickTheme(m);applyTheme();LC.splice(0,LC.length,...(THEME.colors&&THEME.colors.lanes||LC));BG=makeBG()}
+if(THEME0.modes&&DARKQ.addEventListener)DARKQ.addEventListener('change',()=>setMode(DARKQ.matches?'dark':'light'));
 /* 그리는 방식(슬롯): 테마가 슬롯마다 내장 구현 하나를 고른다. 의미(무엇이 계보이고 무엇이 부모 연결인지)는 슬롯과 무관하게 같다.
    edge: dash = 점선 | beads = 흐르는 구슬 사슬. lineage: line = 직선 | arrow = 곡선 화살표.
    fork: curve = 굵기가 변하는 곡선 | arrow = 가는 곡선 화살표. node: block = 블록·테두리 라벨 | dot = 점·원반.
    label: box = 테두리 상자 | dotmatrix = 점 글자 */
 const STY=Object.assign({edge:'dash',lineage:'line',fork:'curve',node:'block',label:'box',card:'box',compass:'tab',physics:'soft'},THEME.style||{});
-/* 개발용 밝음·어두움 전환(생성기 --dev): 누르면 그 자리에서 바뀌고, 이후 기기 설정 변화는 따르지 않는다 */
-if(DATA.meta&&DATA.meta.dev&&THEME0.modes){const d=document.getElementById('devmode');d.hidden=false;
-  d.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===MODE);b.onclick=()=>{devPicked=true;setMode(b.dataset.v)}})}
 const C=DATA.commits||[],TC={};
 /* 테마 → CSS 변수 */
 function applyTheme(){for(const k in TC)delete TC[k];Object.assign(TC,{accent:'#c5f23a',onAccent:'#000',ink:'#eef6dc',doc:'#5e6649',node:'#000'},THEME.colors||{});
