@@ -65,8 +65,12 @@ button{-webkit-tap-highlight-color:transparent}
 [data-card=neon] #card{border:0;border-radius:22px;padding:14px 18px 12px;background:var(--cardbg);color:var(--cardink);box-shadow:var(--cardglow,none);
   --lime:var(--cardink);--ink:var(--cardink);--dim:var(--carddim);--faint:var(--carddim);--doc:var(--carddim);--del:var(--cardink);--line:var(--cardline);--line2:var(--cardline);--panel:var(--cardbg);
   transform:perspective(900px) rotateX(90deg);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.4,0,1,1),opacity .18s ease .08s}
-[data-card=neon] #card.on{transform:none;opacity:1;pointer-events:auto;animation:flipin .78s cubic-bezier(.25,.8,.35,1) both}
-@keyframes flipin{0%{transform:perspective(900px) rotateX(90deg);opacity:0}30%{opacity:1}50%{transform:perspective(900px) rotateX(-24deg)}68%{transform:perspective(900px) rotateX(11deg)}84%{transform:perspective(900px) rotateX(-4deg)}100%{transform:perspective(900px) rotateX(0)}}
+[data-card=neon] #card.on{transform:none;opacity:1;pointer-events:auto;animation:flipin .95s cubic-bezier(.2,.75,.3,1) both}
+@keyframes flipin{0%{transform:perspective(900px) rotateX(810deg);opacity:0}12%{opacity:1}58%{transform:perspective(900px) rotateX(-22deg)}74%{transform:perspective(900px) rotateX(10deg)}88%{transform:perspective(900px) rotateX(-3deg)}100%{transform:perspective(900px) rotateX(0)}}
+/* 카드가 열린 채 다른 커밋을 고르면: 같은 축으로 가볍게 한 번 튕긴다(이름이 다른 같은 동작 둘을 번갈아 써서 매번 다시 시작) */
+@keyframes bumpA{0%{transform:perspective(900px) rotateX(0)}30%{transform:perspective(900px) rotateX(-16deg)}58%{transform:perspective(900px) rotateX(7deg)}80%{transform:perspective(900px) rotateX(-2deg)}100%{transform:perspective(900px) rotateX(0)}}
+@keyframes bumpB{0%{transform:perspective(900px) rotateX(0)}30%{transform:perspective(900px) rotateX(-16deg)}58%{transform:perspective(900px) rotateX(7deg)}80%{transform:perspective(900px) rotateX(-2deg)}100%{transform:perspective(900px) rotateX(0)}}
+[data-card=neon] #card.on.ba{animation:bumpA .5s cubic-bezier(.3,.7,.4,1) both}[data-card=neon] #card.on.bb{animation:bumpB .5s cubic-bezier(.3,.7,.4,1) both}
 [data-card=neon] #card .tg{height:22px;align-items:center;gap:6px;padding:0 10px 0 8px;border-radius:999px;background:var(--cardink);color:var(--cardbg)}
 [data-card=neon] #card .tg b{border:0;padding:0;color:inherit}
 [data-card=neon] #card .tg i{width:6px;height:6px;border-radius:50%;background:var(--cardbg);box-shadow:none}
@@ -81,9 +85,9 @@ button{-webkit-tap-highlight-color:transparent}
 [data-compass=arrows] #cmp .ar{fill:none;stroke:var(--cardbg);stroke-width:1.6;stroke-linecap:butt;stroke-linejoin:miter;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .42s cubic-bezier(.32,.72,0,1) forwards;animation-delay:var(--d,0ms)}
 [data-compass=arrows] #cmp .rs{stroke:var(--lineage,var(--ink));stroke-width:2.2}[data-compass=arrows] #cmp .hd2.rs{stroke-width:2.2}
 [data-compass=arrows] #cmp .hd2{stroke-width:1.6;fill:none;stroke-linecap:butt;stroke-linejoin:miter;opacity:0;animation:show .12s ease forwards;animation-delay:var(--d,0ms)}
-[data-compass=arrows] #cmp .tk{fill:var(--dim)}
+[data-compass=arrows] #cmp .tk{fill:var(--dim)}[data-compass=arrows] #cmp .bd{fill:var(--cardbg);opacity:0;animation:show .14s ease forwards;animation-delay:var(--d,0ms)}
 @keyframes draw{to{stroke-dashoffset:0}}@keyframes show{to{opacity:1}}
-@media (prefers-reduced-motion:reduce){[data-card=neon] #card.on{animation:none}[data-compass=arrows] #cmp .ar{animation:none;stroke-dashoffset:0}[data-compass=arrows] #cmp .hd2{animation:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){[data-compass=arrows] #cmp .bd{animation:none;opacity:1}[data-card=neon] #card.on,[data-card=neon] #card.on.ba,[data-card=neon] #card.on.bb{animation:none}[data-compass=arrows] #cmp .ar{animation:none;stroke-dashoffset:0}[data-compass=arrows] #cmp .hd2{animation:none;opacity:1}}
 #card{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:430px;margin-left:auto;max-height:46vh;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1.5px solid var(--lime);padding:12px 14px;transform:translateY(calc(100% + 40px));transition:transform .5s cubic-bezier(.32,.72,0,1)}
 #card.on{transform:none}
 .hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:12px/1.4 var(--mono);color:var(--dim)}
@@ -504,19 +508,25 @@ function compass(n,d0){if(!n){cmp.classList.remove('on');return}d0=d0||0;
   if(STY.compass==='arrows')h=arrowsCompass(n,d0,D,dr);
   cmp.innerHTML=h;cmp.classList.add('on')}
 /* 화살표 나침반: 끝은 평평하고 머리는 뾰족한 V(계보 화살표와 같은 모양). 영역 끝에는 작은 점과 이름 */
-function arrowsCompass(n,d0,D,dr){let h='';const cs=getComputedStyle(document.documentElement),lc=cs.getPropertyValue('--lineage').trim()||TC.ink;
-  /* 결과 방향 하나만: 가운데 옆에서 출발해 한 번 휘어 결과 쪽 끝으로 들어가는 화살표(끝은 평평, 머리는 뾰족한 V). 영역 이름은 흐리게, 바뀐 영역만 진하게 */
-  U.forEach((u,k)=>{h+=`<text x="${u[0]*50}" y="${u[1]*50}"${n.w[k]?` class="on" style="--d:${D(k)}ms"`:''}>${short(AREA[k])}</text>`});
+function arrowsCompass(n,d0,D,dr){let h='';const cs=getComputedStyle(document.documentElement),lc=cs.getPropertyValue('--lineage').trim()||TC.ink,P=(x,y)=>x.toFixed(1)+' '+y.toFixed(1);
+  /* 방향 = 영역별 바뀐 양의 가중 합. 그 덧셈을 그대로 보여 준다: 비중 큰 영역부터 영역 방향으로 구슬 사슬을 이어 붙이고(사슬 길이 = 비중, 전체 길이 38),
+     사슬이 끝난 자리까지 가운데에서 결과 화살표를 쏜다. 한 영역이면 화살표가 사슬과 겹쳐 길고, 여러 영역이 상쇄되면 화살표가 짧아진다(짧으면 '분산') */
+  U.forEach((u,k)=>{h+=`<text x="${u[0]*52}" y="${u[1]*52}"${n.w[k]?` class="on" style="--d:${D(k)}ms"`:''}>${short(AREA[k])}</text>`});
   if(!n.tot)return h+`<circle class="tk" r="2"/>`;
-  if(n.spread<.35)return h+`<text class="on ctr" style="--d:${dr}ms" x="0" y="0">분산</text>`;
-  const a=Math.atan2(n.uy,n.ux),ex=Math.cos(a)*36,ey=Math.sin(a)*36,sx=Math.cos(a+2.3)*10,sy=Math.sin(a+2.3)*10,cx=Math.cos(a+1)*34,cy=Math.sin(a+1)*34,
-    an=Math.atan2(ey-cy,ex-cx),hl=9,P=(x,y)=>x.toFixed(1)+' '+y.toFixed(1);
-  return h+`<path class="ar rs" pathLength="1" style="--d:${d0+120}ms" d="M${P(sx,sy)}Q${P(cx,cy)} ${P(ex,ey)}"/><path class="hd2 rs" style="--d:${d0+120+380}ms;stroke:${lc}" d="M${P(ex-hl*Math.cos(an-.45),ey-hl*Math.sin(an-.45))}L${P(ex,ey)}L${P(ex-hl*Math.cos(an+.45),ey-hl*Math.sin(an+.45))}"/>`}
+  const order=n.w.map((x,k)=>[x,k]).filter(a=>a[0]).sort((a,b)=>b[0]-a[0]),sc=38/n.tot;let x=0,y=0,q=0,bs='';
+  order.forEach(([w,k])=>{const L=w*sc,u=U[k],cnt=Math.max(1,Math.round(L/4.6));for(let j=1;j<=cnt;j++){const f=j/cnt;
+      bs+=`<circle class="bd" style="--d:${d0+60+q*28}ms" cx="${(x+u[0]*L*f).toFixed(1)}" cy="${(y+u[1]*L*f).toFixed(1)}" r="1.5"/>`;q++}
+    x+=u[0]*L;y+=u[1]*L});
+  const m=Math.hypot(x,y),dd=d0+60+q*28+60;h+=`<circle class="tk" r="1.6"/>`;
+  if(n.spread<.35||m<8)return h+bs+`<text class="on ctr" style="--d:${dd}ms" x="${(x/2).toFixed(1)}" y="${(y/2-9).toFixed(1)}">분산</text>`;
+  const ux=x/m,uy=y/m,an=Math.atan2(uy,ux),hl=8,ex=x,ey=y;
+  return h+`<path class="ar rs" pathLength="1" style="--d:${dd}ms" d="M0 0L${P(ex,ey)}"/><path class="hd2 rs" style="--d:${dd+300}ms;stroke:${lc}" d="M${P(ex-hl*Math.cos(an-.45),ey-hl*Math.sin(an-.45))}L${P(ex,ey)}L${P(ex-hl*Math.cos(an+.45),ey-hl*Math.sin(an+.45))}"/>`+bs}
 /* 나침반은 카드 왼쪽 위에 붙는다: 카드 높이·왼쪽 끝을 CSS 변수로 넘긴다(파일 목록을 펼치면 함께 올라간다) */
 function pin(){const r=card.getBoundingClientRect();document.documentElement.style.setProperty('--ch',card.offsetHeight+'px');document.documentElement.style.setProperty('--cl',Math.round(r.left)+'px')}
 
 const card=$('card');
-function select(n){const was=card.classList.contains('on');sel=n;if(!n){compass(null);card.classList.remove('on');return}
+function select(n){const was=card.classList.contains('on');sel=n;if(!n){compass(null);card.classList.remove('on','ba','bb');return}
+  if(was){const a=card.classList.contains('ba');card.classList.toggle('ba',!a);card.classList.toggle('bb',a)}
   const c=n.c,prev=C.slice(0,n.i).reverse().find(p=>p.size!=null),ds=prev&&c.size!=null?c.size-prev.size:0;
   card.innerHTML=`<div class="hd"><span class="tg k-${c.kind}${c.tag?' v':''}"><i></i><b>${esc(c.tag||c.h)}</b></span><span class="kd">${KIND[c.kind]}</span><span>${when(c.date)}</span>${c.tag?`<span>${esc(c.h)}</span>`:''}${LANES.length>1&&LANES[n.ln]&&LANES[n.ln].name?`<span class="br" style="color:${laneColor(n.ln)}">${esc(LANES[n.ln].name)}</span>`:''}${(c.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}${c.recon?'<span title="원본이 남아 있지 않아 이후 수정을 되돌려 재구성하고 당시 테스트로 검증한 버전">재구성</span>':''}</div>
     <h3>${esc(c.title)}</h3>${c.note?`<p>${esc(c.note)}</p>`:''}${c.bullets.length?`<ul>${c.bullets.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
