@@ -26,17 +26,30 @@ button{-webkit-tap-highlight-color:transparent}
 #fit.on{opacity:1;transform:none;pointer-events:auto}
 #fit:active{transform:scale(.92)}
 #fit::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 8px var(--glow)}
-#emph{position:fixed;z-index:3;top:calc(max(8px,env(safe-area-inset-top)) + 128px);left:max(12px,env(safe-area-inset-left));display:flex;gap:2px;padding:2px;border-radius:999px;border:1px solid var(--line)}
+#emph{position:fixed;z-index:3;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));display:flex;gap:2px;padding:2px;border-radius:999px;border:1px solid var(--line)}
 #emph button{height:32px;min-width:52px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--dim);font:11px var(--mono);cursor:pointer}
 #emph button[aria-selected=true]{background:var(--lime);color:var(--on)}
 #emph button:focus-visible{outline:1.5px solid var(--lime);outline-offset:2px}
-#lanes{position:fixed;z-index:3;top:calc(max(8px,env(safe-area-inset-top)) + 168px);left:0;right:0;display:none;gap:6px;overflow-x:auto;padding:2px max(12px,env(safe-area-inset-left));scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#lanes{position:fixed;z-index:3;top:calc(max(12px,env(safe-area-inset-top)) + 44px);left:0;right:0;display:none;gap:6px;overflow-x:auto;padding:2px max(12px,env(safe-area-inset-left));scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #lanes.on{display:flex}#lanes::-webkit-scrollbar{display:none}
 #lanes button{flex:none;height:32px;display:flex;align-items:center;gap:6px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--dim);font:11px var(--mono);cursor:pointer}
 #lanes button i{width:8px;height:8px;border-radius:50%;background:var(--c)}
 #lanes button[aria-pressed=true]{color:var(--ink);border-color:var(--c)}
 #lanes button:focus-visible{outline:1.5px solid var(--lime);outline-offset:2px}
-#cmp{position:fixed;z-index:2;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));width:124px;height:124px;pointer-events:none;overflow:visible}
+/* 방향 나침반: 평소엔 없다. 카드가 열리면 카드 왼쪽 위 모서리에 붙어 나타나 그 커밋의 방향을 풀어 보여 준다.
+   카드가 먼저 올라오고(0.28초), 나침반이 0.09초 늦게 떠오른 뒤, 영역별 막대가 비중 큰 순서로 자라고 결과 방향 점이 가운데에서 제자리로 나간다 */
+#cmp{position:fixed;z-index:3;left:var(--cl,12px);bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--ch,0px) + 8px);width:124px;height:124px;pointer-events:none;overflow:visible;
+  opacity:0;transform:translateY(calc(var(--ch,0px) + 52px)) scale(.9);transform-origin:20% 100%;visibility:hidden;
+  transition:opacity .16s ease,transform .26s cubic-bezier(.4,0,1,1),visibility 0s linear .26s}
+#cmp.on{opacity:1;transform:none;visibility:visible;transition:opacity .26s ease .09s,transform .46s cubic-bezier(.2,.9,.25,1.06) .03s,visibility 0s}
+#cmp .bd{fill:var(--panel);fill-opacity:.82;stroke:var(--line);stroke-width:1}
+#cmp text{transition:fill .3s ease var(--d,0ms)}
+#cmp .ray{animation:grow .42s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms)}
+#cmp .res{animation:go .5s cubic-bezier(.2,.9,.25,1.15) both;animation-delay:var(--d,0ms)}
+#cmp .ctr{animation:fade .3s ease both;animation-delay:var(--d,0ms)}
+@keyframes grow{from{transform:scale(0)}}
+@keyframes go{from{transform:translate(0,0) scale(.3);opacity:0}}
+@keyframes fade{from{opacity:0}}
 #cmp text{font:10px var(--mono);fill:var(--dim);text-anchor:middle;dominant-baseline:middle}
 #cmp .ax{stroke:var(--axis);stroke-width:1}
 #cmp .ray{stroke:var(--lime);stroke-width:2;stroke-linecap:square}
@@ -171,6 +184,11 @@ const laneColor=l=>l?LC[LCOL.get(l)??((l-1)%LC.length)]:(TC.dim||TC.doc);
 const tip=new Map();N.forEach(n=>tip.set(n.ln,n));   /* 브랜치마다 마지막 커밋: 이름표를 단다 */
 E.forEach(e=>{const a=N[e.a],b=N[e.b];e.rest=Math.hypot(b.ax-a.ax,b.ay-a.ay)});
 const last=N[N.length-1];
+/* 깊이감: 커밋 순서(시간)가 오래될수록 뒤로 물러난 것처럼 흐려진다. 실제 3차원 배치가 아니라 불투명도만 바꾼다.
+   dep = 0(가장 최근) ~ 1(가장 오래됨). 불투명도 = 1 − 0.62·dep, 버전 라벨은 읽히도록 0.5 아래로 내려가지 않는다.
+   고른 커밋과 그 이웃, 브랜치 고르기에서 고른 브랜치는 깊이와 상관없이 앞으로 나온다. '대비 높이기'를 켠 기기에서는 끈다 */
+const DEPTH=!matchMedia('(prefers-contrast:more)').matches;
+N.forEach(n=>{n.dep=N.length>1?1-n.i/(N.length-1):0;n.fog=DEPTH?Math.max(n.tagged?.5:0,1-.62*n.dep):1;n.al=n.fog});
 
 const cv=$('cv'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
 const FONT='700 11px '+getComputedStyle(document.documentElement).getPropertyValue('--mono'),LFONT='400 10px '+getComputedStyle(document.documentElement).getPropertyValue('--mono');
@@ -181,7 +199,7 @@ function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight
 /* 카메라 */
 const cam={s:1,x:0,y:0},tc={s:1,x:0,y:0};let follow=true;
 function home(ns){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;(ns||N).forEach(n=>{x0=Math.min(x0,n.ax-n.bw/2);x1=Math.max(x1,n.ax-n.bw/2+n.wd);y0=Math.min(y0,n.ay-12);y1=Math.max(y1,n.ay+12)});
-  const top=Math.min(EMPH==='br'?214:176,H*.26),bot=card.classList.contains('on')?Math.min(card.offsetHeight+24,H*.5):40,side=28;
+  const top=Math.min(EMPH==='br'?104:64,H*.2),bot=card.classList.contains('on')?Math.min(card.offsetHeight+24,H*.5):40,side=28;
   const s=Math.max(.25,Math.min(ns?1:3,(W-side*2)/(x1-x0||1),(H-top-bot)/(y1-y0||1)));   /* 브랜치 하나에 맞출 때는 너무 가까이 가지 않는다 */
   return{s,x:side+((W-side*2)-(x1-x0)*s)/2-x0*s,y:top+((H-top-bot)-(y1-y0)*s)/2-y0*s}}
 function focusNodes(){const S=new Set();N.forEach(n=>{if(n.ln===FOCUS)S.add(n.i)});
@@ -224,31 +242,32 @@ function flow(e,a,b,t,px,solid,wmul){const d=Math.hypot(b.x-a.x,b.y-a.y);if(d<1)
   for(let s0=ph;s0<L;s0+=gap){const [x,y]=at(s0);ctx.beginPath();ctx.arc(x,y,1.25*wmul*px*wid(s0/L),0,6.2832);ctx.fill()}}
 function hatch(x,y,w,h,lw){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.strokeStyle=TC.accent;ctx.lineWidth=lw;
   for(let k=-h;k<w;k+=3.2){ctx.beginPath();ctx.moveTo(x+k,y+h);ctx.lineTo(x+k+h,y);ctx.stroke()}ctx.restore();ctx.strokeRect(x,y,w,h)}
-function draw(t){
+function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 바뀔 때(선택 등) 0.14초 시간상수로 부드럽게 */
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
   ctx.setTransform(DPR*cam.s,0,0,DPR*cam.s,DPR*cam.x,DPR*cam.y);const px=1/cam.s;
   const near=sel?new Set([sel.i,...E.filter(e=>e.a===sel.i||e.b===sel.i).flatMap(e=>[e.a,e.b]),...(sel.tagged?(EMPH==='ver'?LIN.filter(l=>l.includes(sel.i)):lineage(sel)).flat():[])]):null;
   /* 브랜치 모드: 전체면 모든 부모 연결이 실선. 브랜치 하나를 고르면(지하철 노선도처럼) 그 브랜치에 닿는 선만 굵은 실선, 나머지는 흐린 점선 */
   const br=EMPH==='br';
   E.forEach(e=>{const a=N[e.a],b=N[e.b];const mine=FOCUS==null||a.ln===FOCUS&&(b.ln===FOCUS||e.git===2)||b.ln===FOCUS;
-    const solid=br&&mine,lit=(!sel||e.a===sel.i||e.b===sel.i)&&(!br||mine);ctx.globalAlpha=lit?1:.22;
+    const solid=br&&mine,lit=(!sel||e.a===sel.i||e.b===sel.i)&&(!br||mine),foc=sel&&(e.a===sel.i||e.b===sel.i);
+    const ta=(lit?1:.22)*(foc||br&&FOCUS!=null&&mine?1:Math.min(a.fog,b.fog)*.5+b.fog*.5);e.al=e.al==null?ta:e.al+(ta-e.al)*ease;ctx.globalAlpha=e.al;
     const col=laneColor(e.git===2?a.ln:b.ln),wmul=br&&FOCUS!=null&&mine?1.6:1;ctx.strokeStyle=col;ctx.fillStyle=col;
     if(e.git===2||e.fork)return flow(e,a,b,t,px,solid,wmul);
     ctx.lineWidth=(solid?1.2:1)*wmul*px;ctx.setLineDash(solid?[]:[3*px,4*px]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()});
   ctx.setLineDash([]);ctx.strokeStyle=TC.accent;ctx.lineWidth=1.6*px;
-  (EMPH==='ver'?LIN:sel&&sel.tagged?lineage(sel):[]).forEach(([p,i])=>{ctx.globalAlpha=!sel||sel.i===p||sel.i===i||EMPH!=='ver'?1:.25;
+  (EMPH==='ver'?LIN:sel&&sel.tagged?lineage(sel):[]).forEach(([p,i])=>{ctx.globalAlpha=(!sel||sel.i===p||sel.i===i||EMPH!=='ver'?1:.25)*(near&&near.has(i)?1:N[i].fog);
     ctx.beginPath();ctx.moveTo(N[p].x,N[p].y);ctx.lineTo(N[i].x,N[i].y);ctx.stroke()});ctx.globalAlpha=1;
   ctx.setLineDash([]);ctx.font=FONT;ctx.textBaseline='middle';
   const dimN=n=>(near&&!near.has(n.i))||(EMPH==='br'&&FOCUS!=null&&n.ln!==FOCUS);
-  N.forEach(n=>{ctx.globalAlpha=dimN(n)?.3:1;const x=n.x-n.bw/2,y=n.y-n.h/2;
+  N.forEach(n=>{const ta=dimN(n)?.3*n.fog:near||br&&FOCUS!=null?1:n.fog;   /* 고른 커밋 주변, 고른 브랜치는 앞으로 */n.al+=(ta-n.al)*ease;ctx.globalAlpha=n.al;const x=n.x-n.bw/2,y=n.y-n.h/2;
     if(!n.tagged){ctx.fillStyle=TC.node;ctx.fillRect(x,y,n.bw,n.h);ctx.strokeStyle=n===sel?TC.accent:laneColor(n.ln);ctx.lineWidth=1.5;ctx.strokeRect(x+.75,y+.75,n.bw-1.5,n.h-1.5);return}
     const on=n===sel;ctx.fillStyle=on?TC.accent:TC.node;ctx.fillRect(x+n.bw,y,n.tw,n.h);
     ctx.strokeStyle=TC.accent;ctx.lineWidth=1.8;ctx.strokeRect(x+n.bw-.9,y+.9,n.tw,n.h-1.8);
     const blink=n===last&&!RM&&Math.floor(t/550)%2;ctx.globalAlpha*=blink?.25:1;
     if(n.c.kind==='patch')hatch(x+.9,y+.9,n.bw-1.8,n.h-1.8,1.4);else{ctx.fillStyle=TC.accent;ctx.fillRect(x,y,n.bw,n.h)}
-    ctx.globalAlpha=dimN(n)?.3:1;ctx.fillStyle=on?TC.onAccent:TC.ink;ctx.fillText(n.c.tag,x+n.bw+7,n.y+.5)});
+    ctx.globalAlpha=n.al;ctx.fillStyle=on?TC.onAccent:TC.ink;ctx.fillText(n.c.tag,x+n.bw+7,n.y+.5)});
   /* 브랜치 이름: 브랜치마다 마지막 커밋 오른쪽에 그 브랜치 색으로. 브랜치가 하나뿐이면 생략 */
-  if(LANES.length>1){ctx.font=LFONT;tip.forEach((n,l)=>{const nm=LANES[l]&&LANES[l].name;if(!nm)return;ctx.globalAlpha=dimN(n)?.3:1;
+  if(LANES.length>1){ctx.font=LFONT;tip.forEach((n,l)=>{const nm=LANES[l]&&LANES[l].name;if(!nm)return;ctx.globalAlpha=n.al;
     ctx.fillStyle=laneColor(l);ctx.fillText(nm,n.x-n.bw/2+n.wd+6,n.y+.5)})}
   ctx.globalAlpha=1}
 
@@ -310,7 +329,7 @@ function frame(t){const dt=Math.min(64,lastT?t-lastT:16);lastT=t;
   if(zt){const k=RM?1:1-Math.exp(-dt/75);cam.s+=(zt.s-cam.s)*k;if(Math.abs(zt.s-cam.s)<1e-4*zt.s){cam.s=zt.s}cam.x=zt.px-zt.wx*cam.s;cam.y=zt.py-zt.wy*cam.s;if(cam.s===zt.s)zt=null}
   if(inert.x||inert.y){cam.x+=inert.x*dt;cam.y+=inert.y*dt;const f=Math.exp(-dt/260);inert.x*=f;inert.y*=f;if(Math.hypot(inert.x,inert.y)<.008)inert.x=inert.y=0}
   acc+=dt;let k=0;while(acc>=TICK&&k<5){step(t);acc-=TICK;k++}if(k===5)acc=0;
-  draw(t);if(BG)BG.draw(t,dt);
+  draw(t,dt);if(BG)BG.draw(t,dt);
   const h=home(),now=Math.abs(cam.s-h.s)<.015*h.s&&Math.abs(cam.x-h.x)<6&&Math.abs(cam.y-h.y)<6;
   if(now!==atHome){atHome=now;fitB.classList.toggle('on',!now)}
   requestAnimationFrame(frame)}
@@ -318,23 +337,30 @@ function frame(t){const dt=Math.min(64,lastT?t-lastT:16);lastT=t;
 /* 방향 나침반: 기본은 6개 영역 이름, 노드를 고르면 그 커밋의 영역별 비중과 결과 방향 */
 const cmp=$('cmp'),NS='http://www.w3.org/2000/svg';
 const short=a=>esc(a.endsWith('/·')?a.split('/').slice(-2).join('/'):a.split('/').pop());
-function compass(n){let h='';U.forEach((u,k)=>{h+=`<line class="ax" x1="0" y1="0" x2="${u[0]*40}" y2="${u[1]*40}"/><text x="${u[0]*52}" y="${u[1]*52}"${n&&n.w[k]?' class="on"':''}>${short(AREA[k])}</text>`});
-  if(n&&n.tot){const mx=Math.max(...n.w);U.forEach((u,k)=>{if(n.w[k]){const r=6+34*Math.sqrt(n.w[k]/mx);h+=`<line class="ray" x1="0" y1="0" x2="${(u[0]*r).toFixed(1)}" y2="${(u[1]*r).toFixed(1)}"/>`}});
-    h+=n.spread<.35?`<text class="on" x="0" y="0">분산</text>`:`<circle class="res" cx="${(n.ux*40).toFixed(1)}" cy="${(n.uy*40).toFixed(1)}" r="3.5"/>`}
-  else h+=`<rect x="-2" y="-2" width="4" height="4" fill="${TC.doc}"/>`;cmp.innerHTML=h}
+function compass(n,d0){if(!n){cmp.classList.remove('on');return}d0=d0||0;
+  let h=`<circle class="bd" r="61"/>`;const order=n.w.map((x,k)=>[x,k]).filter(a=>a[0]).sort((a,b)=>b[0]-a[0]).map(a=>a[1]);
+  const D=k=>d0+80+order.indexOf(k)*45;   /* 막대는 비중 큰 영역부터 45ms 간격으로 자란다 */
+  U.forEach((u,k)=>{h+=`<line class="ax" x1="0" y1="0" x2="${u[0]*40}" y2="${u[1]*40}"/><text x="${u[0]*52}" y="${u[1]*52}"${n.w[k]?` class="on" style="--d:${D(k)}ms"`:''}>${short(AREA[k])}</text>`});
+  const dr=d0+80+Math.max(0,order.length-1)*45+180;
+  if(n.tot){const mx=Math.max(...n.w);U.forEach((u,k)=>{if(n.w[k]){const r=6+34*Math.sqrt(n.w[k]/mx);h+=`<line class="ray" style="--d:${D(k)}ms" x1="0" y1="0" x2="${(u[0]*r).toFixed(1)}" y2="${(u[1]*r).toFixed(1)}"/>`}});
+    h+=n.spread<.35?`<text class="on ctr" style="--d:${dr}ms" x="0" y="0">분산</text>`:`<circle class="res" style="--d:${dr}ms;transform:translate(${(n.ux*40).toFixed(1)}px,${(n.uy*40).toFixed(1)}px)" r="3.5"/>`}
+  else h+=`<rect class="ctr" style="--d:${d0+80}ms" x="-2" y="-2" width="4" height="4" fill="${TC.doc}"/>`;
+  cmp.innerHTML=h;cmp.classList.add('on')}
+/* 나침반은 카드 왼쪽 위에 붙는다: 카드 높이·왼쪽 끝을 CSS 변수로 넘긴다(파일 목록을 펼치면 함께 올라간다) */
+function pin(){const r=card.getBoundingClientRect();document.documentElement.style.setProperty('--ch',card.offsetHeight+'px');document.documentElement.style.setProperty('--cl',Math.round(r.left)+'px')}
 
 const card=$('card');
-function select(n){sel=n;compass(n);if(!n){card.classList.remove('on');return}
+function select(n){const was=card.classList.contains('on');sel=n;if(!n){compass(null);card.classList.remove('on');return}
   const c=n.c,prev=C.slice(0,n.i).reverse().find(p=>p.size!=null),ds=prev&&c.size!=null?c.size-prev.size:0;
   card.innerHTML=`<div class="hd"><span class="tg k-${c.kind}"><i></i><b>${esc(c.tag||c.h)}</b></span><span class="kd">${KIND[c.kind]}</span><span>${when(c.date)}</span>${c.tag?`<span>${esc(c.h)}</span>`:''}${LANES.length>1&&LANES[n.ln]&&LANES[n.ln].name?`<span class="br" style="color:${laneColor(n.ln)}">${esc(LANES[n.ln].name)}</span>`:''}${(c.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}${c.recon?'<span title="원본이 남아 있지 않아 이후 수정을 되돌려 재구성하고 당시 테스트로 검증한 버전">재구성</span>':''}</div>
     <h3>${esc(c.title)}</h3>${c.note?`<p>${esc(c.note)}</p>`:''}${c.bullets.length?`<ul>${c.bullets.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:''}
     <div class="ft"><span><span class="add">+${c.add}</span> <span class="del">−${c.del}</span></span>${c.tag&&c.size!=null?`<span>${KB(c.size)}${ds?` (${ds>0?'+':'−'}${KB(Math.abs(ds))})`:''}</span>`:''}</div>
     <button class="fx" aria-expanded="false">[+] 바뀐 파일 ${c.files.length}</button><div class="fl">${c.files.map((f,k)=>{const fm=Math.max(1,...c.files.map(g=>g.a+g.d)),why=f.k!=null?'':WHY[f.why||'none'];
       return `<button class="fr" data-k="${k}"${why?' disabled':''}><code>${esc(f.p)}</code><span class="n"><span class="add">+${f.a}</span> <span class="del">−${f.d}</span></span><i><b style="width:${(f.a/fm*100).toFixed(1)}%"></b><s style="width:${(f.d/fm*100).toFixed(1)}%"></s></i><em>${why?esc(why):'›'}</em></button>`}).join('')}</div>`;
-  card.scrollTop=0;card.classList.add('on');
+  card.scrollTop=0;card.classList.add('on');pin();compass(n,was?0:120);
   /* 카드가 노드를 가리면 노드를 남은 화면 가운데로 옮긴다 */
   const free=H-Math.min(card.offsetHeight+24,H*.5),sx=n.x*cam.s+cam.x,sy=n.y*cam.s+cam.y,wide=W>=760;
-  const fx0=wide?0:0,fx1=wide?W-card.offsetWidth-24:W,fy1=wide?H:free;
+  const fx0=wide?0:0,fx1=wide?W-card.offsetWidth-24:W,fy1=wide?H:free-132;   /* 좁은 화면은 카드 위 나침반 자리도 뺀다 */
   if(sx<fx0+30||sx>fx1-60||sy<40||sy>fy1-30){tc.s=cam.s;tc.x=(fx0+fx1)/2-n.x*cam.s-n.wd*cam.s/2;tc.y=Math.max(150,fy1/2)-n.y*cam.s;follow=true}}
 
 card.addEventListener('click',e=>{const x=e.target.closest('.fx');if(x){const l=card.querySelector('.fl'),o=l.classList.toggle('on');x.setAttribute('aria-expanded',o);x.textContent=(o?'[−] ':'[+] ')+'바뀐 파일 '+sel.c.files.length;return}
@@ -415,9 +441,10 @@ $('emph').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
   $('lanes').classList.toggle('on',EMPH==='br'&&LANES.length>1);if(EMPH!=='br'&&FOCUS!=null){FOCUS=null;$('lanes').querySelectorAll('button').forEach((x,k)=>x.setAttribute('aria-pressed',!k))}fit()});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(code.classList.contains('on'))closeCode();else select(null)}});
-addEventListener('resize',()=>{resize();fit()});
+addEventListener('resize',()=>{resize();fit();if(sel)pin()});
+if(window.ResizeObserver)new ResizeObserver(()=>{if(sel)pin()}).observe(card);
 
-resize();measure();for(let k=Math.min(300,Math.ceil(60000/Math.max(1,N.length)));k--;)step(0);N.forEach(n=>{n.vx=n.vy=0});compass(null);fit();Object.assign(cam,tc);follow=false;requestAnimationFrame(frame);
+resize();measure();for(let k=Math.min(300,Math.ceil(60000/Math.max(1,N.length)));k--;)step(0);N.forEach(n=>{n.vx=n.vy=0});fit();Object.assign(cam,tc);follow=false;requestAnimationFrame(frame);
 if(document.fonts)document.fonts.ready.then(()=>{measure()});
 }
 </script>
