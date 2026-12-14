@@ -56,6 +56,6 @@ jobs:
       - name: 임시 미리보기
         if: always()
         run: |
-          for f in vscode/ci-out/*.png; do convert "$f" -resize 1100x -quality 70 /tmp/s.jpg; echo "B64START $(basename $f)"; base64 -w0 /tmp/s.jpg; echo; echo B64END; done
+          for f in vscode/ci-out/*.png; do echo "B64START $(basename $f)"; base64 -w0 "$f"; echo; echo B64END; done
       - if: steps.shot.outcome == 'failure'
         run: exit 1
