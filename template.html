@@ -572,14 +572,16 @@ void main(){vec2 f=vec2(gl_FragCoord.x,uR.y-gl_FragCoord.y);float R=max(uR.x,uR.
       gl.uniform2f(U.uR,c.width,c.height);gl.uniform1f(U.uT,RM?0:t/1000);gl.uniform1f(U.uZ,z);gl.uniform1f(U.uS,1.);
       gl.uniform1f(U.uG,Math.max(1,d*.6));gl.uniform1f(U.uV,RM?0:v);gl.uniform2f(U.uP,px*d,py*d);gl.drawArrays(gl.TRIANGLES,0,3)}}};
 let BG=makeBG();
-let lastT=0,acc=0,zt=null;const inert={x:0,y:0},fitB=$('fit');let fitOn=false,still=0,pcx=0,pcy=0,pcs=1;
+let lastT=0,acc=0,drawAcc=0,zt=null;const inert={x:0,y:0},fitB=$('fit');let fitOn=false,still=0,pcx=0,pcy=0,pcs=1;
 function frame(t){const dt=Math.min(64,lastT?t-lastT:16);lastT=t;
   if(follow){const k=RM?1:1-Math.exp(-dt/110);cam.s+=(tc.s-cam.s)*k;cam.x+=(tc.x-cam.x)*k;cam.y+=(tc.y-cam.y)*k;
     if(Math.abs(tc.s-cam.s)<1e-4*tc.s&&Math.abs(tc.x-cam.x)<.2&&Math.abs(tc.y-cam.y)<.2){Object.assign(cam,tc);follow=false}}
   if(zt){const k=RM?1:1-Math.exp(-dt/75);cam.s+=(zt.s-cam.s)*k;if(Math.abs(zt.s-cam.s)<1e-4*zt.s){cam.s=zt.s}cam.x=zt.px-zt.wx*cam.s;cam.y=zt.py-zt.wy*cam.s;if(cam.s===zt.s)zt=null}
   if(inert.x||inert.y){cam.x+=inert.x*dt;cam.y+=inert.y*dt;const f=Math.exp(-dt/260);inert.x*=f;inert.y*=f;if(Math.hypot(inert.x,inert.y)<.008)inert.x=inert.y=0}
   acc+=dt;let k=0;while(acc>=TICK&&k<5){step(t);acc-=TICK;k++}if(k===5)acc=0;
-  draw(t,dt);if(BG)BG.draw(t,dt);if(sel&&STY.card==='spore'&&card.classList.contains('on'))placeCard();
+  /* crt는 일부러 초당 30장으로 그린다(옛 화면 느낌 + 번짐·잔상 비용 절반). 물리와 카메라는 그대로 매 프레임 계산한다 */
+  const FPS=STY.screen==='crt'?(TC.fps||30):0;drawAcc+=dt;
+  if(!FPS||drawAcc>=1000/FPS-4){draw(t,drawAcc);if(BG)BG.draw(t,drawAcc);drawAcc=0}if(sel&&STY.card==='spore'&&card.classList.contains('on'))placeCard();
   const h=home(),now=Math.abs(cam.s-h.s)<.015*h.s&&Math.abs(cam.x-h.x)<6&&Math.abs(cam.y-h.y)<6;
   /* 기준 화면 버튼: 사람이 직접 옮긴 뒤 화면이 거의 멈춰 0.3초 지나면 나타나고, 한 번 나타나면 기준 화면으로 돌아갈 때까지 머문다(깜빡임 방지) */
   const sp=(Math.hypot(cam.x-pcx,cam.y-pcy)+Math.abs(cam.s/pcs-1)*400)/Math.max(1,dt);pcx=cam.x;pcy=cam.y;pcs=cam.s;
