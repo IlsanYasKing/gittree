@@ -94,6 +94,20 @@ button{-webkit-tap-highlight-color:transparent}
 [data-card=spore] #card .tg{height:22px;align-items:center;gap:6px;padding:0 10px 0 6px;border-radius:999px;background:var(--lime);color:var(--on)}
 [data-card=spore] #card .tg b{border:0;padding:0;color:inherit}[data-card=spore] #card .tg i{width:9px;height:9px;border-radius:50%;background:var(--on);opacity:.55;box-shadow:none}
 [data-card=spore] #cmp{bottom:auto;transform:none}
+/* screen: crt = 인광 모니터. 화면 전체 위에 주사선과 볼록 유리 가장자리 어둠을 얹고, 그림과 글자는 인광처럼 번진다.
+   트리 캔버스는 지우지 않고 조금씩 어둡게 덮어 지나간 자리에 잔상이 남는다(draw()). 세게 휘두르면 주사선 띠가 옆으로 찢어진다 */
+#crt{display:none}
+[data-screen=crt] #crt{display:block;position:fixed;inset:0;z-index:25;pointer-events:none;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.3) 0 1px,rgba(0,0,0,0) 1px 3px),radial-gradient(125% 105% at 50% 50%,rgba(0,0,0,0) 58%,rgba(0,0,0,.72) 100%)}
+[data-screen=crt] #cv{filter:drop-shadow(0 0 2.2px var(--glow))}
+[data-screen=crt] body,[data-screen=crt] #card,[data-screen=crt] #cmp text,[data-screen=crt] button{text-shadow:0 0 5px var(--glow)}
+/* card: terminal = 하단 터미널 창. 각진 인광 테두리, 내용은 줄 단위로 출력된다. 켤 때는 CRT 전원을 켜듯 가로 한 줄 빛이 위아래로 펼쳐진다 */
+[data-card=terminal] #card{border:1.5px solid var(--lime);border-radius:3px;background:var(--panel);box-shadow:0 0 14px var(--glow),inset 0 0 18px rgba(0,0,0,.6);transform:scaleY(.004);opacity:0;pointer-events:none;transition:none}
+[data-card=terminal] #card.on{transform:none;opacity:1;pointer-events:auto}
+[data-card=terminal] #card h3::before{content:"> ";color:var(--lime)}
+[data-card=terminal] #card h3::after{content:"█";margin-left:4px;color:var(--lime);animation:cur 1.06s steps(1) infinite}
+@keyframes cur{50%{opacity:0}}
+[data-card=terminal] #card .tg i{display:none}[data-card=terminal] #card .tg b{border-left:1.5px solid var(--lime)}
 #card{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:430px;margin-left:auto;max-height:46vh;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1.5px solid var(--lime);padding:12px 14px;transform:translateY(calc(100% + 40px));transition:transform .5s cubic-bezier(.32,.72,0,1)}
 #card.on{transform:none}
 .hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:12px/1.4 var(--mono);color:var(--dim)}
@@ -146,6 +160,7 @@ button{-webkit-tap-highlight-color:transparent}
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
 <canvas id="cv" role="img" aria-label="{{TITLE}} 커밋 트리"></canvas>
+<div id="crt" aria-hidden="true"></div>
 <svg id="cmp" viewBox="-70 -66 140 132" aria-hidden="true"></svg>
 <button id="fit" aria-label="기준 화면으로"></button>
 <div id="emph" role="tablist" aria-label="강조할 선"><button role="tab" data-m="ver" aria-selected="true">버전</button><button role="tab" data-m="br" aria-selected="false">브랜치</button></div>
@@ -172,7 +187,7 @@ if(THEME0.modes&&DARKQ.addEventListener)DARKQ.addEventListener('change',()=>setM
    edge: dash = 점선 | beads = 흐르는 구슬 사슬. lineage: line = 직선 | arrow = 곡선 화살표.
    fork: curve = 굵기가 변하는 곡선 | arrow = 가는 곡선 화살표. node: block = 블록·테두리 라벨 | dot = 점·원반.
    label: box = 테두리 상자 | dotmatrix = 점 글자 */
-const STY=Object.assign({edge:'dash',lineage:'line',fork:'curve',node:'block',label:'box',card:'box',compass:'tab',physics:'soft'},THEME.style||{});
+const STY=Object.assign({edge:'dash',lineage:'line',fork:'curve',node:'block',label:'box',card:'box',compass:'tab',physics:'soft',screen:'none'},THEME.style||{});
 const C=DATA.commits||[],TC={};
 /* 테마 → CSS 변수 */
 function applyTheme(){for(const k in TC)delete TC[k];Object.assign(TC,{accent:'#c5f23a',onAccent:'#000',ink:'#eef6dc',doc:'#5e6649',node:'#000'},THEME.colors||{});
@@ -180,7 +195,7 @@ function applyTheme(){for(const k in TC)delete TC[k];Object.assign(TC,{accent:'#
   for(const k in v)if(TC[v[k]])r.style.setProperty('--'+k,TC[v[k]]);else r.style.removeProperty('--'+k);
   const F=THEME.fonts||{};if(F.mono)r.style.setProperty('--mono',F.mono);if(F.sans)r.style.setProperty('--sans',F.sans);
   r.style.colorScheme=THEME.scheme||'dark';r.dataset.glass=THEME.glass||'dark';
-  const St=THEME.style||{};if(St.card)r.dataset.card=St.card;if(St.compass)r.dataset.compass=St.compass;
+  const St=THEME.style||{};if(St.card)r.dataset.card=St.card;if(St.screen)r.dataset.screen=St.screen;if(St.compass)r.dataset.compass=St.compass;
   const cv2={cmpc:'compass',gloss:'gloss',cardbg:'cardBg',cardink:'cardInk',carddim:'cardDim',cardline:'cardLine',cardglow:'cardGlow',lineage:'lineage'};for(const k in cv2)if(TC[cv2[k]])r.style.setProperty('--'+k,TC[cv2[k]]);else r.style.removeProperty('--'+k)}
 applyTheme();
 const $=id=>document.getElementById(id);
@@ -346,7 +361,10 @@ function flow(e,a,b,t,px,solid,wmul){const d=Math.hypot(b.x-a.x,b.y-a.y);if(d<1)
 function hatch(x,y,w,h,lw){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.strokeStyle=TC.accent;ctx.lineWidth=lw;
   for(let k=-h;k<w;k+=3.2){ctx.beginPath();ctx.moveTo(x+k,y+h);ctx.lineTo(x+k+h,y);ctx.stroke()}ctx.restore();ctx.strokeRect(x,y,w,h)}
 function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 바뀔 때(선택 등) 0.14초 시간상수로 부드럽게 */
-  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.setTransform(1,0,0,1,0,0);
+  /* 잔상은 움직이는 동안만: 화면이 멈추면 한 번에 지워 8비트 반올림으로 남는 희미한 얼룩을 없앤다 */
+  if(STY.screen==='crt'&&!RM&&!(still>250&&!drag)){ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=1-Math.exp(-(dt||16)/(TC.persist||70));ctx.fillRect(0,0,cv.width,cv.height);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
+  else ctx.clearRect(0,0,cv.width,cv.height);
   ctx.setTransform(DPR*cam.s,0,0,DPR*cam.s,DPR*cam.x,DPR*cam.y);const px=1/cam.s;
   const near=sel?new Set([sel.i,...E.filter(e=>e.a===sel.i||e.b===sel.i).flatMap(e=>[e.a,e.b]),...(sel.tagged?(EMPH==='ver'?LIN.filter(l=>l.includes(sel.i)):lineage(sel)).flat():[])]):null;
   /* 브랜치 모드: 전체면 모든 부모 연결이 실선. 브랜치 하나를 고르면(지하철 노선도처럼) 그 브랜치에 닿는 선만 굵은 실선, 나머지는 흐린 점선 */
@@ -436,7 +454,11 @@ function draw(t,dt){const ease=RM?1:1-Math.exp(-(dt||16)/140);   /* 흐림이 �
   /* 브랜치 이름: 브랜치마다 마지막 커밋 오른쪽에 그 브랜치 색으로. 브랜치가 하나뿐이면 생략 */
   if(LANES.length>1){ctx.font=LFONT;tip.forEach((n,l)=>{const nm=LANES[l]&&LANES[l].name;if(!nm)return;ctx.globalAlpha=n.al;
     ctx.fillStyle=laneColor(l);ctx.fillText(nm,n.x-n.bw/2+n.wd+6,n.y+.5)})}
-  ctx.globalAlpha=1}
+  ctx.globalAlpha=1;
+  /* crt 찢김: 점을 빠르게 휘두르는 동안 그 점 높이의 주사선 띠 몇 줄이 옆으로 어긋난다(속도에 비례) */
+  if(STY.screen==='crt'&&drag&&!RM){const sp=Math.min(1,Math.hypot(drag.vx,drag.vy)*cam.s/1.2);if(sp>.08){ctx.setTransform(1,0,0,1,0,0);const sy=(drag.n.y*cam.s+cam.y)*DPR;
+    for(let k=0;k<4;k++){const hh=Math.round((3+Math.random()*7)*DPR),y0=Math.round(sy+(Math.random()-.5)*60*DPR),off=Math.round((Math.random()-.3)*sp*26*DPR);
+      if(y0>0&&y0+hh<cv.height)ctx.drawImage(cv,0,y0,cv.width,hh,off,y0,cv.width,hh)}}}}
 
 /* 배경(테마 background.type): "silk" = WebGL로 그린 접힌 비단 같은 그라디언트. 천천히 울렁이고, 지도를 움직이면 느리게 따라온다(시차).
    크기는 유한해서 멀리 가면 바탕색으로 사라진다. 그레인은 픽셀마다 평균 0인 근사 정규분포 잡음을 밝기에 맞춰 더하고, 고정되어 움직이지 않는다.
@@ -497,7 +519,12 @@ function cellsBG(B){const c=$('bg'),g=c.getContext('2d');if(!g)return null;let d
       for(let j=0;j<=36;j++){const a=j/36*6.2832,rr=R*(1+.06*Math.sin(a*3+tt*.4+q.ph)+.04*Math.sin(a*5-tt*.3));j?g.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr):g.moveTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}g.closePath();
       g.fillStyle=B.fill||'rgba(120,150,90,.07)';g.fill();g.strokeStyle=B.membrane||'rgba(90,120,70,.18)';g.lineWidth=2;g.stroke();
       g.fillStyle=B.organelle||'rgba(90,120,70,.16)';q.o.forEach(([a,u],m)=>{g.beginPath();g.arc(cx+Math.cos(a+tt*.03)*R*u,cy+Math.sin(a+tt*.03)*R*u,(m?3:R*.18)*(m?k:1),0,6.2832);g.fill()})})}}}
-const makeBG=()=>{const B=THEME.background||{};if(B.type==='discs')return discBG(B);if(B.type==='aero')return aeroBG(B);if(B.type==='cells')return cellsBG(B);if(B.type!=='silk')return null;const c=$('bg');let gl=null;try{gl=c.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false})}catch(_){}
+/* 배경 "crt": 꺼진 인광면 색. 가운데가 아주 조금 밝고, 아주 느린 밝기 띠(롤링 바)가 위에서 아래로 지나간다 */
+function crtBG(B){const c=$('bg'),g=c.getContext('2d');if(!g)return null;let d=1;const size=()=>{d=Math.min(2,devicePixelRatio||1);c.width=Math.round(innerWidth*d);c.height=Math.round(innerHeight*d)};size();addEventListener('resize',size);
+  return{draw(t){const W=innerWidth,H=innerHeight;g.setTransform(d,0,0,d,0,0);const gr=g.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.hypot(W,H)*.6);
+    gr.addColorStop(0,B.center||'#06140a');gr.addColorStop(1,B.edge||'#010402');g.fillStyle=gr;g.fillRect(0,0,W,H);
+    if(!RM){const y=((t/1000*(B.roll||.06))%1.3-.15)*H,bar=g.createLinearGradient(0,y-H*.12,0,y+H*.12);bar.addColorStop(0,'rgba(255,255,255,0)');bar.addColorStop(.5,B.bar||'rgba(120,255,160,.035)');bar.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=bar;g.fillRect(0,y-H*.12,W,H*.24)}}}}
+const makeBG=()=>{const B=THEME.background||{};if(B.type==='discs')return discBG(B);if(B.type==='aero')return aeroBG(B);if(B.type==='cells')return cellsBG(B);if(B.type==='crt')return crtBG(B);if(B.type!=='silk')return null;const c=$('bg');let gl=null;try{gl=c.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false})}catch(_){}
   if(!gl)return null;
   const vs='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const fs=`#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -604,6 +631,11 @@ const MOTION={glass:{open:[[{transform:'translateY(90px) scale(.96)',opacity:0},
   spore:{open:[[{transform:'scale(.04)',opacity:0,borderRadius:'50%'},{transform:'scale(1.06)',opacity:1,offset:.6},{transform:'scale(.98)',offset:.82},{transform:'none',opacity:1}],560,'cubic-bezier(.3,.9,.4,1)'],
     close:[[{transform:'none',opacity:1},{transform:'scale(.04)',opacity:0,borderRadius:'50%'}],240,'cubic-bezier(.5,0,1,1)']}};
 MOTION.spore.bump=MOTION.spore.open;
+/* terminal: 켜기 = 가운데 점 → 가로 한 줄 → 위아래로 펼쳐짐(번쩍), 그 뒤 내용이 위에서부터 줄 단위로 드러남 / 바꾸기 = 짧은 흔들림 뒤 다시 출력 / 끄기 = 가로 한 줄로 접혔다 점으로 꺼짐 */
+MOTION.terminal={open:[[{transform:'scale(.02,.004)',opacity:1,filter:'brightness(3)',clipPath:'inset(0 0 0 0)',easing:'cubic-bezier(.2,.8,.3,1)'},{transform:'scale(1,.004)',offset:.25,filter:'brightness(3)',clipPath:'inset(0 0 0 0)',easing:'cubic-bezier(.2,.8,.3,1)'},
+    {transform:'none',offset:.45,filter:'brightness(1.5)',clipPath:'inset(0 0 100% 0)',easing:'steps(12,end)'},{transform:'none',filter:'none',clipPath:'inset(0 0 0 0)'}],1000,'linear'],
+  bump:[[{transform:'none',clipPath:'inset(0 0 0 0)',easing:'linear'},{transform:'translateX(-5px)',offset:.06},{transform:'translateX(4px)',offset:.12},{transform:'none',offset:.18,clipPath:'inset(0 0 100% 0)',easing:'steps(10,end)'},{transform:'none',clipPath:'inset(0 0 0 0)'}],560,'linear'],
+  close:[[{transform:'none',opacity:1,filter:'none'},{transform:'scale(1,.004)',offset:.55,filter:'brightness(2.5)'},{transform:'scale(.02,.004)',offset:.85,opacity:1},{transform:'scale(0,0)',opacity:0}],320,'ease-in']};
 function cardMotion(kind){if(!card.animate||RM)return;if(STY.card!=='neon'){const m=MOTION[STY.card]&&MOTION[STY.card][kind];if(!m)return;if(cardAnim){cardAnim.cancel();cardAnim=null}
     const a=card.animate(m[0],{duration:m[1],easing:m[2]});cardAnim=a;a.onfinish=a.oncancel=()=>{if(cardAnim===a)cardAnim=null};return}
   if(cardAnim){cardAnim.cancel();cardAnim=null}
