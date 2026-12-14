@@ -55,5 +55,8 @@ jobs:
           if [ -f vscode/ci-out/result.json ]; then
             python3 -c "import json;r=json.load(open('vscode/ci-out/result.json'));print('### VS Code 점검: '+('통과' if r['ok'] else '실패'));[print(('- ✓ ' if s['ok'] else '- ✗ ')+s['name']+(' — '+s['note'] if s['note'] else '')) for s in r['steps']];print(f\"- 오류 {len(r['errors'])}건\")" >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: 임시 미리보기
+        if: always()
+        run: for f in vscode/ci-out/*.png; do echo "B64START $(basename $f)"; base64 -w0 "$f"; echo; echo B64END; done
       - if: steps.shot.outcome == 'failure'
         run: exit 1
