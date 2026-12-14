@@ -30,6 +30,10 @@ async function findTree(win, ms) {
 async function main() {
   const exe = await downloadAndUnzipVSCode('stable');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gittree-vsc-'));
+  fs.mkdirSync(path.join(tmp, 'user', 'User'), {recursive: true});
+  fs.writeFileSync(path.join(tmp, 'user', 'User', 'settings.json'), JSON.stringify({   // 캡처에 필요 없는 패널은 닫는다
+    'workbench.startupEditor': 'none', 'workbench.secondarySideBar.defaultVisibility': 'hidden',
+    'workbench.tips.enabled': false, 'chat.disableAIFeatures': true, 'telemetry.telemetryLevel': 'off'}));
   const app = await _electron.launch({
     executablePath: exe,
     args: [repo, `--extensionDevelopmentPath=${ext}`, `--user-data-dir=${path.join(tmp, 'user')}`,
