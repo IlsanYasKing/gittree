@@ -1,4 +1,6 @@
-# gittree 자신의 기록을 트리로 만들어 Pages에 올린다. 재사용 워크플로를 매번 실제로 돌려 보는 시험이기도 하다.
+# 이 저장소 자신의 트리와 VS Code 확장 점검 결과를 Pages에 올린다.
+#   /      gittree 저장소의 커밋 트리
+#   /ci/   VS Code 확장 점검(사진, 오류, .vsix)
 name: self
 
 on:
@@ -12,7 +14,43 @@ permissions:
   id-token: write
 
 jobs:
-  tree:
-    uses: ./.github/workflows/pages.yml
-    with:
-      gittree-ref: ${{ github.sha }}
+  vscode:
+    uses: ./.github/workflows/vscode.yml
+
+  build:
+    needs: vscode
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./
+        with:
+          output: _site/index.html
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: vscode-ci
+          path: _site/ci
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gittree-pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      - name: 요약
+        env:
+          URL: ${{ steps.deploy.outputs.page_url }}
+        run: printf '### gittree\n[커밋 트리 열기](%s) · [VS Code 점검](%sci/)\n' "$URL" "$URL" >> "$GITHUB_STEP_SUMMARY"

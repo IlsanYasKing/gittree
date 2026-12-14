@@ -1,0 +1,57 @@
+# VS Code 확장 점검: Python·JS 생성기 결과 비교 → 확장 패키징 → 실제 VS Code에서 트리를 열고 노드를 눌러 캡처한다.
+# 결과(사진, 오류, 요약 페이지, .vsix)는 vscode-ci 아티팩트로 남고, main에서는 self.yml이 Pages의 /ci/에 올린다.
+name: vscode
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  vscode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: 시험 저장소 만들기
+        run: |
+          git config --global user.name gittree-ci
+          git config --global user.email ci@example.invalid
+          bash tests/mk_dummy.sh "$RUNNER_TEMP/r-dummy" > /dev/null
+          python3 tests/mk_branches.py "$RUNNER_TEMP/r-branches" 6
+          python3 tests/mk_synthetic.py "$RUNNER_TEMP/r-big" 300
+      - name: Python·JS 생성기 결과 비교
+        run: python3 tests/compare_js.py "$RUNNER_TEMP/r-dummy" "$RUNNER_TEMP/r-branches" "$RUNNER_TEMP/r-big" .
+      - name: 확장 패키징
+        working-directory: vscode
+        run: |
+          npm ci --no-audit --no-fund
+          npm run package
+          mkdir -p ci-out && cp gittree.vsix ci-out/
+      - id: shot
+        name: VS Code에서 열어 캡처
+        working-directory: vscode
+        continue-on-error: true
+        run: xvfb-run -a --server-args="-screen 0 1600x1000x24" node ci/shot.js "$RUNNER_TEMP/r-branches" ci-out
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vscode-ci
+          path: vscode/ci-out
+      - if: always()
+        name: 요약
+        run: |
+          if [ -f vscode/ci-out/result.json ]; then
+            python3 -c "import json;r=json.load(open('vscode/ci-out/result.json'));print('### VS Code 점검: '+('통과' if r['ok'] else '실패'));[print(('- ✓ ' if s['ok'] else '- ✗ ')+s['name']+(' — '+s['note'] if s['note'] else '')) for s in r['steps']];print(f\"- 오류 {len(r['errors'])}건\")" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.shot.outcome == 'failure'
+        run: exit 1
