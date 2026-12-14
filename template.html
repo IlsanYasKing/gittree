@@ -579,8 +579,8 @@ function frame(t){const dt=Math.min(64,lastT?t-lastT:16);lastT=t;
   if(zt){const k=RM?1:1-Math.exp(-dt/75);cam.s+=(zt.s-cam.s)*k;if(Math.abs(zt.s-cam.s)<1e-4*zt.s){cam.s=zt.s}cam.x=zt.px-zt.wx*cam.s;cam.y=zt.py-zt.wy*cam.s;if(cam.s===zt.s)zt=null}
   if(inert.x||inert.y){cam.x+=inert.x*dt;cam.y+=inert.y*dt;const f=Math.exp(-dt/260);inert.x*=f;inert.y*=f;if(Math.hypot(inert.x,inert.y)<.008)inert.x=inert.y=0}
   acc+=dt;let k=0;while(acc>=TICK&&k<5){step(t);acc-=TICK;k++}if(k===5)acc=0;
-  /* crt는 일부러 초당 30장으로 그린다(옛 화면 느낌 + 번짐·잔상 비용 절반). 물리와 카메라는 그대로 매 프레임 계산한다 */
-  const FPS=STY.screen==='crt'?(TC.fps||30):0;drawAcc+=dt;
+  /* colors.fps가 60 미만이면 그리기만 그 장수로 묶는다(물리와 카메라는 매 프레임). crt 기본은 60 = 묶지 않음 */
+  const FPS=TC.fps||0;drawAcc+=dt;
   if(!FPS||FPS>=60||drawAcc>=1000/FPS-4){draw(t,drawAcc);if(BG)BG.draw(t,drawAcc);drawAcc=0}if(sel&&STY.card==='spore'&&card.classList.contains('on'))placeCard();
   const h=home(),now=Math.abs(cam.s-h.s)<.015*h.s&&Math.abs(cam.x-h.x)<6&&Math.abs(cam.y-h.y)<6;
   /* 기준 화면 버튼: 사람이 직접 옮긴 뒤 화면이 거의 멈춰 0.3초 지나면 나타나고, 한 번 나타나면 기준 화면으로 돌아갈 때까지 머문다(깜빡임 방지) */

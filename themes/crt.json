@@ -56,7 +56,8 @@
     ],
     "compass": "#5dff8a",
     "cardBg": "#5dff8a",
-    "persist": 60
+    "persist": 60,
+    "fps": 60
    },
    "background": {
     "type": "crt",
@@ -100,7 +101,8 @@
     ],
     "compass": "#ffb43a",
     "cardBg": "#ffb43a",
-    "persist": 60
+    "persist": 60,
+    "fps": 60
    },
    "background": {
     "type": "crt",
