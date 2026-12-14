@@ -29,6 +29,26 @@ python3 gittree.py <저장소> --no-code --title 제목     # 코드 조각 없�
 
 필요한 것은 Python 3.8 이상과 git 2.31 이상뿐이다. 표준 라이브러리만 사용한다. 얕은 clone(기록이 잘린 저장소)이면 이유를 적고 멈춘다.
 
+같은 생성기의 Node 판(`gittree.js`, Node 18 이상, 외부 패키지 없음)도 있다. 옵션과 결과 데이터는 Python 판과 같다.
+
+```
+node gittree.js <저장소> -t paper -o 결과.html
+```
+
+## VS Code 확장
+
+`vscode/` 폴더가 VS Code 확장이다. 명령 팔레트(F1)에서 **gittree: 커밋 트리 열기**를 실행하면 열린 저장소의 트리가 패널로 뜬다. 생성은 `gittree.js`를 별도 스레드에서 돌리고, 그리기는 `template.html`을 그대로 쓴다. 설정은 `gittree.theme`, `gittree.includeCode`이며, 나머지는 저장소의 `.gittree.json`을 따른다.
+
+**자동 점검.** push마다 GitHub Actions(`vscode.yml`)가 다음을 확인한다.
+
+1. Python 판과 Node 판이 시험 저장소 여러 개에서 같은 데이터를 만드는지 비교한다(코드 저장소 포함, `--no-code` 포함).
+2. 확장을 패키징하고, 실제 VS Code를 화면 없이 띄워 명령으로 트리를 연 뒤 노드 하나를 눌러 카드가 뜨는지 본다.
+3. 화면 캡처, 오류 목록, 설치 파일(`gittree.vsix`)을 남긴다. main에서는 Pages의 `/ci/`에 올라간다(예: [gittree 점검 결과](https://ilsanyasking.github.io/gittree/ci/)).
+
+**직접 설치.** `/ci/`에서 `gittree.vsix`를 받아 VS Code의 확장 보기 → `…` → **VSIX에서 설치**를 고른다. 또는 `code --install-extension gittree.vsix`.
+
+**개발 모드.** `vscode/` 폴더를 VS Code로 열고 `npm install` 후 F5를 누르면 확장이 들어간 새 창이 뜬다(`npm run build`가 생성기·렌더러·테마를 `vscode/lib/`로 복사한다).
+
 ## GitHub Actions
 
 push할 때마다 트리를 만들어 GitHub Pages에 올린다. 저장소에 아래 파일 하나를 넣고, 저장소 설정의 Pages에서 소스를 "GitHub Actions"로 한 번 바꾼다. 주소는 `사용자.github.io/저장소/`다.
@@ -169,12 +189,14 @@ GitHub는 액션이 저장소 화면에 탭이나 버튼을 추가하는 것을 
 
 ```
 gittree.py            생성기: git 기록·설정·테마 → HTML 한 장
+gittree.js            생성기 Node 판(같은 결과, VS Code 확장이 쓴다)
 template.html         렌더러: 트리, 물리, 배경 셰이더, 카드, 코드 보기 (한 파일)
 themes/               테마 JSON
 examples/             저장소별 설정 예시
-tests/                시험용 저장소 생성기와 코드 복원 검증
+tests/                시험용 저장소 생성기, 코드 복원 검증, Python·Node 판 비교(compare_js.py)
+vscode/               VS Code 확장과 CI 점검 스크립트(ci/shot.js)
 action.yml            컴포지트 액션: gittree.py 실행
-.github/workflows/    pages.yml(재사용: 받기→생성→게시), self.yml(이 저장소 자신의 트리 게시)
+.github/workflows/    pages.yml(재사용: 받기→생성→게시), vscode.yml(확장 점검), self.yml(이 저장소의 트리와 점검 결과 게시)
 ```
 
 ## 데이터 형식
@@ -194,6 +216,7 @@ python3 tests/mk_synthetic.py /tmp/big 1000        # 커밋 N개짜리 합성 �
 python3 tests/mk_branches.py /tmp/br                # 브랜치 여러 개가 동시에 진행되는 협업형 저장소
 python3 gittree.py /tmp/big -o /tmp/big.html
 python3 tests/verify_code.py /tmp/big.html /tmp/big   # 복원한 코드를 git 내용과 비교(node 필요)
+python3 tests/compare_js.py /tmp/dummy /tmp/big       # gittree.py와 gittree.js의 결과 비교(node 필요)
 ```
 
 ## 동작 메모
@@ -203,3 +226,4 @@ python3 tests/verify_code.py /tmp/big.html /tmp/big   # 복원한 코드를 git 
 - 첫 화면: 노드는 처음부터 제자리에 놓인다. 라벨끼리 밀어내기는 첫 화면을 그리기 전에 미리 풀어 둔다.
 - 움직임 줄이기 설정이 켜져 있으면 울렁임과 관성이 꺼진다.
 - 결과 파일 크기는 바뀐 줄 수에 비례한다. 한글·공백 경로는 그대로(`core.quotePath=false`) 받는다.
+- 점검용 정보: 페이지는 읽기 전용 `window.gittree`를 둔다. `nodes()`는 노드마다 커밋 해시·태그·화면 위치(CSS px), `selected()`는 선택된 커밋 해시를 돌려준다. 자동 점검이 노드를 누를 때 쓴다.

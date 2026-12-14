@@ -627,6 +627,8 @@ if(window.ResizeObserver)new ResizeObserver(()=>{if(sel)pin()}).observe(card);
 
 resize();measure();for(let k=Math.min(300,Math.ceil(60000/Math.max(1,N.length)));k--;)step(0);N.forEach(n=>{n.vx=n.vy=0});fit();Object.assign(cam,tc);follow=false;requestAnimationFrame(frame);
 if(document.fonts)document.fonts.ready.then(()=>{measure()});
+/* 읽기 전용 점검용 정보: 노드의 화면 위치(CSS px)와 선택된 커밋. 자동 시험이 노드를 누를 때 쓴다 */
+window.gittree=Object.freeze({nodes:()=>N.map(n=>({h:n.c.h,tag:n.c.tag,x:n.x*cam.s+cam.x,y:n.y*cam.s+cam.y})),selected:()=>sel?sel.c.h:null});
 }
 </script>
 </body>
