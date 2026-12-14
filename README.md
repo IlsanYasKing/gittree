@@ -53,7 +53,7 @@ python3 gittree/gittree.py path/to/repo
 # → path/to/repo/docs-out/gittree.html
 ```
 
-Python 3.8 이상, git 2.31 이상이 필요하다.
+Python 3.8 이상, git 2.31 이상이 필요하다. 같은 옵션의 Node 판(`node gittree.js`, Node 18 이상)도 있다.
 
 | 옵션 | 설명 |
 |---|---|
@@ -125,7 +125,12 @@ jobs:
 
 ## VS Code 확장
 
-준비 중이다.
+명령 팔레트(F1)에서 **gittree: 커밋 트리 열기**를 실행하면 열린 저장소의 트리가 패널로 뜬다.
+
+- **설치:** [점검 결과 페이지](https://ilsanyasking.github.io/gittree/ci/)에서 `gittree.vsix`를 받아 확장 보기 → `…` → **VSIX에서 설치**.
+- **개발:** `vscode/` 폴더를 열고 `npm install` 후 F5.
+
+설정과 자동 점검은 [VS Code 확장 문서](docs/vscode.md)에 있다.
 
 ## 문서
 
@@ -133,4 +138,5 @@ jobs:
 - [GitHub Actions](docs/actions.md): 재사용 워크플로 입력, 비공개 저장소, 컴포지트 액션
 - [설정](docs/config.md): `.gittree.json`의 모든 키
 - [테마](docs/themes.md): 테마 JSON의 모든 키
+- [VS Code 확장](docs/vscode.md): 설치, 개발 모드, 자동 점검
 - [구조와 데이터 형식](docs/internals.md): 파일 구성, 코드 저장 방식, 시험, 물리

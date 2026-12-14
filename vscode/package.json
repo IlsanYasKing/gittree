@@ -1,0 +1,48 @@
+{
+  "name": "gittree",
+  "displayName": "gittree",
+  "description": "git 커밋 기록을 탄성 트리로 보여 준다. 바뀐 양은 길이, 바뀐 영역은 방향이 된다.",
+  "version": "0.4.0",
+  "publisher": "ilsanyasking",
+  "license": "UNLICENSED",
+  "repository": {"type": "git", "url": "https://github.com/IlsanYasKing/gittree"},
+  "engines": {"vscode": "^1.85.0"},
+  "categories": ["Visualization", "SCM Providers"],
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {"command": "gittree.open", "title": "커밋 트리 열기", "category": "gittree"},
+      {"command": "gittree.refresh", "title": "커밋 트리 새로 고침", "category": "gittree", "icon": "$(refresh)"}
+    ],
+    "menus": {
+      "editor/title": [
+        {"command": "gittree.refresh", "when": "activeWebviewPanelId == 'gittree'", "group": "navigation"}
+      ]
+    },
+    "configuration": {
+      "title": "gittree",
+      "properties": {
+        "gittree.theme": {
+          "type": "string",
+          "default": "",
+          "description": "테마 이름(grain-lime, paper, neon …) 또는 작업 폴더 기준 JSON 경로. 비우면 .gittree.json의 값, 없으면 grain-lime."
+        },
+        "gittree.includeCode": {
+          "type": "boolean",
+          "default": true,
+          "description": "커밋마다 바뀐 코드 조각을 넣어 코드 보기를 쓸 수 있게 한다."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "package": "node scripts/build.js && vsce package --no-dependencies --skip-license -o gittree.vsix"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.2.1",
+    "playwright-core": "^1.48.0"
+  }
+}
